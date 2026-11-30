@@ -1,0 +1,59 @@
+# The JSON output contract, output schema version 1 (DES-0001 R-054, T-037).
+#
+# Every field path and every `status` and `level` value that the JSON reporter can
+# produce, sorted. `[]` marks the items of an array. Within schema version 1, fields may
+# be added, but no line here may be removed or changed, and no status value may be added
+# without a design change.
+
+field disabled
+field disabled-notes
+field errors
+field errors[].column
+field errors[].file
+field errors[].help
+field errors[].key
+field errors[].line
+field errors[].message
+field results
+field results[].diagnostics
+field results[].diagnostics[].excepted
+field results[].diagnostics[].excepted.index
+field results[].diagnostics[].excepted.reason
+field results[].diagnostics[].help
+field results[].diagnostics[].level
+field results[].diagnostics[].location
+field results[].diagnostics[].location.file
+field results[].diagnostics[].location.line
+field results[].diagnostics[].message
+field results[].diagnostics[].output
+field results[].diagnostics[].rule
+field results[].error
+field results[].error-help
+field results[].level
+field results[].notes
+field results[].rule
+field results[].status
+field schema-version
+field status
+field summary
+field summary.error
+field summary.failed
+field summary.not-run
+field summary.passed
+field unused-exceptions
+field unused-exceptions[].index
+field unused-exceptions[].path
+field unused-exceptions[].reason
+field unused-exceptions[].rule
+value results[].diagnostics[].level = deny
+value results[].diagnostics[].level = warn
+value results[].level = deny
+value results[].level = warn
+value results[].status = error
+value results[].status = failed
+value results[].status = not-run
+value results[].status = passed
+value status = config-error
+value status = failed
+value status = incomplete
+value status = passed
