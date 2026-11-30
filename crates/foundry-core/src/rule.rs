@@ -120,6 +120,23 @@ impl ParamType {
     }
 }
 
+/// The value of a rule parameter. Config validation only builds values of the
+/// parameter's declared [`ParamType`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ParamValue {
+    /// A [`ParamType::String`] value.
+    String(String),
+}
+
+impl ParamValue {
+    /// The value as text, if it is a string.
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Self::String(text) => Some(text),
+        }
+    }
+}
+
 /// A parameter that a rule accepts in the table form of its `[rules]` entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ParamSpec {
@@ -232,6 +249,17 @@ pub trait Rule: Sync {
     fn disabled_notice(&self) -> Option<&'static str>;
     /// The text printed by `cargo foundry explain`.
     fn doc(&self) -> &'static RuleDoc;
+    /// Checks the value of one of the rule's parameters, which already has the declared
+    /// type. Config validation calls it only when the rule's level is not `allow`. The
+    /// default accepts every value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message saying why the value is invalid. It is reported as a config
+    /// error on the parameter.
+    fn check_param(&self, _name: &str, _value: &ParamValue) -> Result<(), String> {
+        Ok(())
+    }
     /// Runs the rule.
     ///
     /// # Errors

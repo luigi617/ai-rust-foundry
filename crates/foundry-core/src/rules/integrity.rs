@@ -1,8 +1,8 @@
 //! `integrity.policy-weakening`: protecting the policy from weakening (DES-0004).
 
 use crate::rule::{
-    CheckContext, DocSection, Level, ParamSpec, ParamType, Rule, RuleDoc, RuleError, RuleId,
-    RuleOutcome,
+    CheckContext, DocSection, Level, ParamSpec, ParamType, ParamValue, Rule, RuleDoc, RuleError,
+    RuleId, RuleOutcome,
 };
 
 /// Changes to `foundry.toml` must not weaken the policy compared with a git base ref.
@@ -47,6 +47,17 @@ impl Rule for PolicyWeakening {
 
     fn doc(&self) -> &'static RuleDoc {
         &DOC
+    }
+
+    // DES-0004 R-007: `base` is passed to git, so it must not be read as an option.
+    fn check_param(&self, name: &str, value: &ParamValue) -> Result<(), String> {
+        match (name, value.as_str()) {
+            ("base", Some("")) => Err("`base` must not be empty".to_owned()),
+            ("base", Some(base)) if base.starts_with('-') => Err(format!(
+                "`base` must not start with `-`, so that git cannot read {base:?} as an option"
+            )),
+            _ => Ok(()),
+        }
     }
 
     fn run(&self, _ctx: &CheckContext) -> Result<RuleOutcome, RuleError> {

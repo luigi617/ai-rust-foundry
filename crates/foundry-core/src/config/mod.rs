@@ -1,0 +1,131 @@
+//! Loading and validating `foundry.toml`, schema version 1 (DES-0001 section 3.2.2).
+//!
+//! The file is parsed into a span-keeping document and then walked by hand, so that every
+//! config error is collected in one pass with its position and key path (DES-0001
+//! R-028, R-029). Only a file with no errors gives a [`Config`].
+
+mod error;
+mod exception;
+mod pattern;
+mod tree;
+mod validate;
+
+use std::collections::BTreeMap;
+use std::io;
+use std::path::Path;
+
+pub use error::ConfigError;
+pub use exception::Exception;
+pub use pattern::Pattern;
+
+use crate::registry;
+use crate::rule::{Level, ParamValue, RuleId};
+
+/// The name of the policy file in the workspace root.
+pub const CONFIG_FILE: &str = "foundry.toml";
+
+/// A valid `foundry.toml`.
+#[derive(Debug, Clone)]
+pub struct Config {
+    rules: Vec<RuleConfig>,
+    boundaries: Vec<Boundary>,
+    exceptions: Vec<Exception>,
+}
+
+/// The resolved configuration of one known rule.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuleConfig {
+    /// The rule.
+    pub id: RuleId,
+    /// The configured level, or the rule's default level when `[rules]` does not list it
+    /// (DES-0001 R-025).
+    pub level: Level,
+    /// The parameters given in the rule's table form, by name.
+    pub params: BTreeMap<&'static str, ParamValue>,
+}
+
+/// A validated `[[architecture.boundaries]]` entry (DES-0002 section 3.2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Boundary {
+    /// The workspace crates the boundary applies to. Unique across boundaries.
+    pub from: Pattern,
+    /// The crates that `from` crates must not depend on directly; never empty.
+    pub deny: Vec<Pattern>,
+    /// Whether dev-dependencies are checked too.
+    pub include_dev: bool,
+    /// Why the boundary exists; never empty when present.
+    pub reason: Option<String>,
+    /// The 1-based line of the entry's start, for example its
+    /// `[[architecture.boundaries]]` header, when known.
+    pub line: Option<u32>,
+}
+
+impl Config {
+    /// Loads and validates `<root>/foundry.toml`.
+    ///
+    /// # Errors
+    ///
+    /// Returns every config error found. A file that is missing, unreadable or not
+    /// UTF-8 gives a single error without a position.
+    pub fn load(root: &Path) -> Result<Self, Vec<ConfigError>> {
+        let bytes = std::fs::read(root.join(CONFIG_FILE)).map_err(|err| {
+            let error = if err.kind() == io::ErrorKind::NotFound {
+                file_error(
+                    format!("`{CONFIG_FILE}` not found in the workspace root"),
+                    Some("run `cargo foundry init` to create it".to_owned()),
+                )
+            } else {
+                file_error(format!("cannot read `{CONFIG_FILE}`: {err}"), None)
+            };
+            vec![error]
+        })?;
+        let source = String::from_utf8(bytes).map_err(|_| {
+            vec![file_error(
+                format!("`{CONFIG_FILE}` is not valid UTF-8"),
+                None,
+            )]
+        })?;
+        Self::parse(&source)
+    }
+
+    /// Validates the text of a `foundry.toml` against the known rules.
+    ///
+    /// # Errors
+    ///
+    /// Returns every config error found, ordered by position. A TOML syntax error stops
+    /// parsing, so it is returned on its own.
+    pub fn parse(source: &str) -> Result<Self, Vec<ConfigError>> {
+        validate::validate(source, registry::all())
+    }
+
+    /// Every known rule with its resolved level and parameters, in rule-ID order.
+    pub fn rules(&self) -> &[RuleConfig] {
+        &self.rules
+    }
+
+    /// The resolved configuration of a known rule.
+    pub fn rule(&self, id: RuleId) -> Option<&RuleConfig> {
+        self.rules.iter().find(|rule| rule.id == id)
+    }
+
+    /// The architecture boundaries, in file order.
+    pub fn boundaries(&self) -> &[Boundary] {
+        &self.boundaries
+    }
+
+    /// The exceptions, in file order. An exception's index is its position here.
+    pub fn exceptions(&self) -> &[Exception] {
+        &self.exceptions
+    }
+}
+
+fn file_error(message: String, help: Option<String>) -> ConfigError {
+    ConfigError {
+        file: Some(CONFIG_FILE.to_owned()),
+        line: None,
+        column: None,
+        key: None,
+        message,
+        help,
+    }
+}
