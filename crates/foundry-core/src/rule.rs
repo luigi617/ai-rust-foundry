@@ -233,7 +233,6 @@ pub struct CheckContext {
     root: PathBuf,
     cargo: OsString,
     manifest_path: Option<PathBuf>,
-    boundaries: Vec<Boundary>,
     policy: Option<Config>,
     progress: Option<fn(&str)>,
 }
@@ -246,7 +245,6 @@ impl CheckContext {
             root: root.into(),
             cargo: cargo.into(),
             manifest_path: None,
-            boundaries: Vec::new(),
             policy: None,
             progress: None,
         }
@@ -262,16 +260,9 @@ impl CheckContext {
         self
     }
 
-    /// Sets the validated `[[architecture.boundaries]]`, in file order, that
-    /// `arch.crate-dependency` checks. Without this call there are none.
-    #[must_use]
-    pub fn with_boundaries(mut self, boundaries: Vec<Boundary>) -> Self {
-        self.boundaries = boundaries;
-        self
-    }
-
-    /// Sets the policy loaded for this run: the `foundry.toml` on disk, which
-    /// `integrity.policy-weakening` compares with its base version (DES-0004 R-006).
+    /// Sets the policy loaded for this run: the `foundry.toml` on disk. Its
+    /// boundaries are what `arch.crate-dependency` checks, and
+    /// `integrity.policy-weakening` compares it with its base version (DES-0004 R-006).
     #[must_use]
     pub fn with_policy(mut self, policy: Config) -> Self {
         self.policy = Some(policy);
@@ -302,9 +293,9 @@ impl CheckContext {
         self.manifest_path.as_deref()
     }
 
-    /// The architecture boundaries, in file order.
+    /// The policy's architecture boundaries, in file order; none without a policy.
     pub fn boundaries(&self) -> &[Boundary] {
-        &self.boundaries
+        self.policy.as_ref().map_or(&[], Config::boundaries)
     }
 
     /// The policy loaded for this run, if any.

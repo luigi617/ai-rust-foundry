@@ -197,8 +197,7 @@ mod tests {
     fn cargo_that_cannot_start_is_an_error() {
         let root = tempfile::tempdir().expect("temporary directory");
         let config = config("[[architecture.boundaries]]\nfrom = \"a\"\ndeny = [\"b\"]\n");
-        let ctx = CheckContext::new(root.path(), "/does/not/exist/cargo")
-            .with_boundaries(config.boundaries().to_vec());
+        let ctx = CheckContext::new(root.path(), "/does/not/exist/cargo").with_policy(config);
         let error = CrateDependency.run(&ctx).expect_err("cargo cannot start");
         assert!(
             error

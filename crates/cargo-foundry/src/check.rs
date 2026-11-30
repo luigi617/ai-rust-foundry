@@ -62,9 +62,7 @@ fn load(args: &CheckArgs) -> Result<(Config, CheckContext), Vec<ConfigError>> {
     let root = workspace::locate_root(&cargo, args.manifest_path.as_deref())
         .map_err(|reason| vec![no_workspace(reason)])?;
     let config = Config::load(&root)?;
-    let mut ctx = CheckContext::new(root, cargo)
-        .with_boundaries(config.boundaries().to_vec())
-        .with_policy(config.clone());
+    let mut ctx = CheckContext::new(root, cargo).with_policy(config.clone());
     if let Some(path) = &args.manifest_path {
         // Rules run Cargo in the workspace root, so a relative path must not depend on
         // the directory Foundry was started in.
