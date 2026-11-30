@@ -19,7 +19,7 @@ const LEVELS_HELP: &str = r#"use one of "allow", "warn" or "deny""#;
 /// Validates `source` against the rules in `registry`, which must be in rule-ID order.
 pub(super) fn validate(
     source: &str,
-    registry: &[&'static dyn Rule],
+    registry: &'static [&'static dyn Rule],
 ) -> Result<Config, Vec<ConfigError>> {
     let document = toml_edit::Document::parse(source).map_err(|err| {
         let (line, column) = err
@@ -68,7 +68,7 @@ struct ListedParam {
 
 struct Validator<'s> {
     source: &'s str,
-    registry: &'s [&'static dyn Rule],
+    registry: &'static [&'static dyn Rule],
     errors: Vec<ConfigError>,
 }
 
@@ -101,6 +101,7 @@ impl Validator<'_> {
             );
         }
         Config {
+            registry: self.registry,
             rules: self.resolve(&listed),
             boundaries,
             exceptions,

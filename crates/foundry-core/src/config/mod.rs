@@ -11,6 +11,7 @@ mod tree;
 mod validate;
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::io;
 use std::path::Path;
 
@@ -19,14 +20,17 @@ pub use exception::Exception;
 pub use pattern::Pattern;
 
 use crate::registry;
-use crate::rule::{Level, ParamValue, RuleId};
+use crate::rule::{Level, ParamValue, Rule, RuleId};
 
 /// The name of the policy file in the workspace root.
 pub const CONFIG_FILE: &str = "foundry.toml";
 
 /// A valid `foundry.toml`.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Config {
+    /// The rules the file was validated against, in rule-ID order. `rules` holds one
+    /// entry for each of them, in the same order.
+    registry: &'static [&'static dyn Rule],
     rules: Vec<RuleConfig>,
     boundaries: Vec<Boundary>,
     exceptions: Vec<Exception>,
@@ -103,6 +107,22 @@ impl Config {
         &self.rules
     }
 
+    /// Validates the text of a `foundry.toml` against the given rules, which must be in
+    /// rule-ID order. Engine tests use it to run test-only rules.
+    #[cfg(test)]
+    pub(crate) fn parse_with(
+        source: &str,
+        registry: &'static [&'static dyn Rule],
+    ) -> Result<Self, Vec<ConfigError>> {
+        validate::validate(source, registry)
+    }
+
+    /// Every rule the file was validated against, with its resolved configuration, in
+    /// rule-ID order.
+    pub(crate) fn resolved_rules(&self) -> impl Iterator<Item = (&'static dyn Rule, &RuleConfig)> {
+        self.registry.iter().copied().zip(&self.rules)
+    }
+
     /// The resolved configuration of a known rule.
     pub fn rule(&self, id: RuleId) -> Option<&RuleConfig> {
         self.rules.iter().find(|rule| rule.id == id)
@@ -116,6 +136,17 @@ impl Config {
     /// The exceptions, in file order. An exception's index is its position here.
     pub fn exceptions(&self) -> &[Exception] {
         &self.exceptions
+    }
+}
+
+impl fmt::Debug for Config {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // The registry is not shown: `rules` already names every rule in it.
+        f.debug_struct("Config")
+            .field("rules", &self.rules)
+            .field("boundaries", &self.boundaries)
+            .field("exceptions", &self.exceptions)
+            .finish_non_exhaustive()
     }
 }
 

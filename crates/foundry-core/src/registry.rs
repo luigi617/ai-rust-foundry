@@ -116,7 +116,7 @@ mod tests {
     fn rules_are_not_implemented_yet() {
         for rule in all() {
             let err = rule
-                .run(&CheckContext::default())
+                .run(&CheckContext::new(".", "cargo"))
                 .expect_err("rules are stubs");
             assert!(!err.reason.is_empty());
         }

@@ -5,7 +5,9 @@
 //! accepts exceptions) and runs against a [`CheckContext`]. A rule can only return
 //! findings and notes, or an error: it has no way to report "passed" directly.
 
+use std::ffi::{OsStr, OsString};
 use std::fmt;
+use std::path::{Path, PathBuf};
 
 /// The stable ID of a rule, for example `tool.fmt`.
 ///
@@ -224,12 +226,33 @@ pub struct RuleError {
 }
 
 /// What a rule runs against.
-///
-/// This is a placeholder: the check engine will add the workspace root, the Cargo
-/// program and the loaded config.
-#[derive(Debug, Default)]
-#[non_exhaustive]
-pub struct CheckContext {}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CheckContext {
+    root: PathBuf,
+    cargo: OsString,
+}
+
+impl CheckContext {
+    /// Creates a context for the workspace at `root`, running Cargo commands with the
+    /// program `cargo` (DES-0001 section 3.2.1, "Which `cargo`").
+    pub fn new(root: impl Into<PathBuf>, cargo: impl Into<OsString>) -> Self {
+        Self {
+            root: root.into(),
+            cargo: cargo.into(),
+        }
+    }
+
+    /// The workspace root: the directory that holds the root `Cargo.toml` and
+    /// `foundry.toml`.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// The program to run for every Cargo command.
+    pub fn cargo(&self) -> &OsStr {
+        &self.cargo
+    }
+}
 
 /// A check that Foundry runs (DES-0001 section 3.2.3).
 ///
