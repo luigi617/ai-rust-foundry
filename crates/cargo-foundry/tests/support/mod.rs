@@ -10,6 +10,10 @@
 //!   and every tool command the behavior does not end, exits 0 with no output;
 //! - `elsewhere/`: an empty directory outside the workspace.
 //!
+//! [`Fixture::commit_base`] makes the workspace a git repository whose committed
+//! `foundry.toml` is also stored at `refs/remotes/origin/main`, so
+//! `integrity.policy-weakening` with `base = "origin/main"` passes (DES-0001 section 5).
+//!
 //! Each test binary compiles this module and uses only part of it.
 #![allow(dead_code)]
 
@@ -19,6 +23,20 @@ use std::path::{Path, PathBuf};
 
 use assert_cmd::Command;
 use tempfile::TempDir;
+
+/// Variables that keep git independent of the user's git configuration.
+const GIT_ISOLATION: [(&str, &str); 2] = [
+    ("GIT_CONFIG_GLOBAL", "/dev/null"),
+    ("GIT_CONFIG_NOSYSTEM", "1"),
+];
+
+/// The identity used for test commits.
+const GIT_IDENTITY: [(&str, &str); 4] = [
+    ("GIT_AUTHOR_NAME", "Foundry Test"),
+    ("GIT_AUTHOR_EMAIL", "test@example.com"),
+    ("GIT_COMMITTER_NAME", "Foundry Test"),
+    ("GIT_COMMITTER_EMAIL", "test@example.com"),
+];
 
 const SHIM: &str = r#"#!/bin/sh
 printf '%s\n' "$*" >> "$SHIM_LOG"
@@ -127,6 +145,41 @@ impl Fixture {
             .collect()
     }
 
+    /// Runs the real git in the fixture directory `relative` and returns its stdout.
+    /// Panics when git fails.
+    pub fn git(&self, relative: &str, args: &[&str]) -> String {
+        let output = std::process::Command::new("git")
+            .args(args)
+            .current_dir(self.path(relative))
+            .envs(GIT_ISOLATION)
+            .envs(GIT_IDENTITY)
+            .output()
+            .expect("run git");
+        assert!(
+            output.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).expect("UTF-8 git output")
+    }
+
+    /// Makes `relative` a git repository on branch `main`, commits everything in it, and
+    /// stores the commit at `refs/remotes/origin/main` as well.
+    pub fn commit_base_in(&self, relative: &str) {
+        self.git(relative, &["init", "-q", "-b", "main"]);
+        self.git(relative, &["add", "-A"]);
+        self.git(relative, &["commit", "-q", "-m", "base"]);
+        self.git(
+            relative,
+            &["update-ref", "refs/remotes/origin/main", "HEAD"],
+        );
+    }
+
+    /// [`commit_base_in`](Self::commit_base_in) for the workspace.
+    pub fn commit_base(&self) {
+        self.commit_base_in("ws");
+    }
+
     /// Sets shell code that the shim runs for each `fmt`, `clippy` and `test` call, with
     /// the arguments in `$*`. It can print output, `exit` with a code or kill itself.
     pub fn behave(&self, script: &str) {
@@ -173,6 +226,7 @@ impl Fixture {
             .env("SHIM_LOG", self.path("shim.log"))
             .env("SHIM_CALLS", self.path("calls.log"))
             .env("SHIM_BEHAVIOR", self.path("bin/behavior.sh"))
+            .envs(GIT_ISOLATION)
             .env_remove("NO_COLOR")
             .arg("foundry")
             .args(args);

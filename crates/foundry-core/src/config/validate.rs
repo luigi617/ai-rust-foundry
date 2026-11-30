@@ -16,10 +16,12 @@ const BOUNDARY_KEYS: [&str; 4] = ["from", "deny", "include-dev", "reason"];
 const EXCEPTION_KEYS: [&str; 3] = ["rule", "path", "reason"];
 const LEVELS_HELP: &str = r#"use one of "allow", "warn" or "deny""#;
 
-/// Validates `source` against the rules in `registry`, which must be in rule-ID order.
+/// Validates `source` against the rules in `registry`, which must be in rule-ID order,
+/// accepting the given `schema-version` values.
 pub(super) fn validate(
     source: &str,
     registry: &'static [&'static dyn Rule],
+    schema_versions: &[i64],
 ) -> Result<Config, Vec<ConfigError>> {
     let document = toml_edit::Document::parse(source).map_err(|err| {
         let (line, column) = err
@@ -39,6 +41,7 @@ pub(super) fn validate(
     let mut validator = Validator {
         source,
         registry,
+        schema_versions,
         errors: Vec::new(),
     };
     let config = validator.document(root.as_table().unwrap_or_default());
@@ -56,6 +59,8 @@ struct Listed {
     level: Option<Level>,
     params: Vec<ListedParam>,
     pos: Option<usize>,
+    /// Where the rule's key starts.
+    key_pos: Option<usize>,
 }
 
 /// A declared parameter given in a rule's table form.
@@ -69,13 +74,14 @@ struct ListedParam {
 struct Validator<'s> {
     source: &'s str,
     registry: &'static [&'static dyn Rule],
+    schema_versions: &'s [i64],
     errors: Vec<ConfigError>,
 }
 
 impl Validator<'_> {
     fn document(&mut self, entries: &[Entry]) -> Config {
         let root = KeyPath::default();
-        let mut has_schema_version = false;
+        let mut schema_version = None;
         let mut listed = BTreeMap::new();
         let mut boundaries = Vec::new();
         let mut exceptions = Vec::new();
@@ -83,8 +89,8 @@ impl Validator<'_> {
             let path = root.key(&entry.key);
             match entry.key.as_str() {
                 "schema-version" => {
-                    has_schema_version = true;
-                    self.schema_version(&entry.value, &path);
+                    let version = self.schema_version(&entry.value, &path);
+                    schema_version = Some((version, self.line(entry.key_pos)));
                 }
                 "rules" => listed = self.rules(&entry.value, &path),
                 "architecture" => boundaries = self.architecture(&entry.value, &path),
@@ -92,7 +98,7 @@ impl Validator<'_> {
                 _ => self.unknown_key(entry, &path, "top-level keys", &TOP_LEVEL_KEYS),
             }
         }
-        if !has_schema_version {
+        if schema_version.is_none() {
             self.error(
                 None,
                 Some(&root.key("schema-version")),
@@ -100,21 +106,32 @@ impl Validator<'_> {
                 Some("add `schema-version = 1` at the top of the file".to_owned()),
             );
         }
+        // Without a valid version there are errors, so the placeholder is never used.
+        let (version, version_line) = schema_version.unwrap_or_default();
         Config {
             registry: self.registry,
+            schema_version: version.unwrap_or_default(),
+            schema_version_line: version_line,
             rules: self.resolve(&listed),
             boundaries,
             exceptions,
         }
     }
 
-    // DES-0001 R-015.
-    fn schema_version(&mut self, node: &Node, path: &KeyPath) {
+    /// The schema version, or `None` after reporting why it is not accepted
+    /// (DES-0001 R-015).
+    fn schema_version(&mut self, node: &Node, path: &KeyPath) -> Option<i64> {
         let message = match node.kind {
-            Kind::Integer(1) => return,
+            Kind::Integer(version) if self.schema_versions.contains(&version) => {
+                return Some(version);
+            }
             Kind::Integer(version) => {
+                let supported: Vec<String> =
+                    self.schema_versions.iter().map(i64::to_string).collect();
                 format!(
-                    "unsupported schema-version {version}; this version of Foundry supports only 1"
+                    "unsupported schema-version {version}; this version of Foundry supports \
+                     only {}",
+                    supported.join(", ")
                 )
             }
             _ => format!(
@@ -128,6 +145,7 @@ impl Validator<'_> {
             message,
             Some("set `schema-version = 1`".to_owned()),
         );
+        None
     }
 
     // DES-0001 R-017 to R-020.
@@ -137,7 +155,7 @@ impl Validator<'_> {
             let entry_path = path.key(&entry.key);
             match self.find_rule(&entry.key) {
                 Some(rule) => {
-                    listed.insert(rule.id(), self.rule_entry(rule, &entry.value, &entry_path));
+                    listed.insert(rule.id(), self.rule_entry(rule, entry, &entry_path));
                 }
                 None => {
                     let dotted = self.dotted_rule_id(&entry.key, &entry.value);
@@ -157,11 +175,13 @@ impl Validator<'_> {
             .find(|id| self.find_rule(id).is_some())
     }
 
-    fn rule_entry(&mut self, rule: &'static dyn Rule, node: &Node, path: &KeyPath) -> Listed {
+    fn rule_entry(&mut self, rule: &'static dyn Rule, entry: &Entry, path: &KeyPath) -> Listed {
+        let node = &entry.value;
         let mut listed = Listed {
             level: None,
             params: Vec::new(),
             pos: node.pos,
+            key_pos: entry.key_pos,
         };
         match &node.kind {
             Kind::String(text) => listed.level = self.level(text, node.pos, path),
@@ -299,7 +319,13 @@ impl Validator<'_> {
                     }
                 }
             }
-            resolved.push(RuleConfig { id, level, params });
+            let line = entry.and_then(|entry| self.line(entry.key_pos));
+            resolved.push(RuleConfig {
+                id,
+                level,
+                params,
+                line,
+            });
         }
         resolved
     }

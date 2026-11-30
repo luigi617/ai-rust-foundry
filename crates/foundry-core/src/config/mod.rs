@@ -25,12 +25,17 @@ use crate::rule::{Level, ParamValue, Rule, RuleId};
 /// The name of the policy file in the workspace root.
 pub const CONFIG_FILE: &str = "foundry.toml";
 
+/// The `schema-version` values this version of Foundry accepts (DES-0001 R-015).
+const SCHEMA_VERSIONS: [i64; 1] = [1];
+
 /// A valid `foundry.toml`.
 #[derive(Clone)]
 pub struct Config {
     /// The rules the file was validated against, in rule-ID order. `rules` holds one
     /// entry for each of them, in the same order.
     registry: &'static [&'static dyn Rule],
+    schema_version: i64,
+    schema_version_line: Option<u32>,
     rules: Vec<RuleConfig>,
     boundaries: Vec<Boundary>,
     exceptions: Vec<Exception>,
@@ -46,6 +51,9 @@ pub struct RuleConfig {
     pub level: Level,
     /// The parameters given in the rule's table form, by name.
     pub params: BTreeMap<&'static str, ParamValue>,
+    /// The 1-based line of the rule's key in `[rules]`, or `None` when the rule is not
+    /// listed.
+    pub line: Option<u32>,
 }
 
 /// A validated `[[architecture.boundaries]]` entry (DES-0002 section 3.2).
@@ -99,7 +107,17 @@ impl Config {
     /// Returns every config error found, ordered by position. A TOML syntax error stops
     /// parsing, so it is returned on its own.
     pub fn parse(source: &str) -> Result<Self, Vec<ConfigError>> {
-        validate::validate(source, registry::all())
+        validate::validate(source, registry::all(), &SCHEMA_VERSIONS)
+    }
+
+    /// The `schema-version` of the file.
+    pub fn schema_version(&self) -> i64 {
+        self.schema_version
+    }
+
+    /// The 1-based line of the `schema-version` key, when known.
+    pub fn schema_version_line(&self) -> Option<u32> {
+        self.schema_version_line
     }
 
     /// Every known rule with its resolved level and parameters, in rule-ID order.
@@ -114,7 +132,18 @@ impl Config {
         source: &str,
         registry: &'static [&'static dyn Rule],
     ) -> Result<Self, Vec<ConfigError>> {
-        validate::validate(source, registry)
+        Self::parse_with_versions(source, registry, &SCHEMA_VERSIONS)
+    }
+
+    /// Like [`parse_with`](Self::parse_with), but accepting the given `schema-version`
+    /// values. Tests use it for comparisons that the MVP schema cannot express.
+    #[cfg(test)]
+    pub(crate) fn parse_with_versions(
+        source: &str,
+        registry: &'static [&'static dyn Rule],
+        schema_versions: &[i64],
+    ) -> Result<Self, Vec<ConfigError>> {
+        validate::validate(source, registry, schema_versions)
     }
 
     /// Every rule the file was validated against, with its resolved configuration, in
@@ -143,6 +172,7 @@ impl fmt::Debug for Config {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         // The registry is not shown: `rules` already names every rule in it.
         f.debug_struct("Config")
+            .field("schema_version", &self.schema_version)
             .field("rules", &self.rules)
             .field("boundaries", &self.boundaries)
             .field("exceptions", &self.exceptions)

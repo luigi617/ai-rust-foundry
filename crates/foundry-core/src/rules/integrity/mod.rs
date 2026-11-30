@@ -1,9 +1,21 @@
 //! `integrity.policy-weakening`: protecting the policy from weakening (DES-0004).
+//!
+//! The rule reads `foundry.toml` at the git revision `base` ([`git`]), parses it with
+//! the same validation as the current config, and reports every weakening
+//! ([`compare`]).
 
+mod compare;
+mod git;
+
+use crate::config::{CONFIG_FILE, Config, ConfigError};
 use crate::rule::{
     CheckContext, DocSection, Level, ParamSpec, ParamType, ParamValue, Rule, RuleDoc, RuleError,
     RuleId, RuleOutcome,
 };
+use git::BaseFile;
+
+/// The note of a policy that does not exist at base (R-012).
+const INTRODUCED: &str = "policy introduced; no base version to compare";
 
 /// Changes to `foundry.toml` must not weaken the policy compared with a git base ref.
 pub(crate) struct PolicyWeakening;
@@ -60,9 +72,80 @@ impl Rule for PolicyWeakening {
         }
     }
 
-    fn run(&self, _ctx: &CheckContext) -> Result<RuleOutcome, RuleError> {
-        super::not_implemented()
+    fn run(&self, ctx: &CheckContext) -> Result<RuleOutcome, RuleError> {
+        // R-006: the current policy is the file loaded for this run, not `HEAD`.
+        let current = ctx
+            .policy()
+            .ok_or_else(|| internal("no policy was loaded"))?;
+        let base = current
+            .rule(self.id())
+            .and_then(|rule| rule.params.get("base"))
+            .and_then(ParamValue::as_str)
+            .ok_or_else(|| internal("the parameter `base` is missing"))?;
+        let (commit, bytes) = match git::read_base(ctx.root(), base)? {
+            BaseFile::Absent => {
+                return Ok(RuleOutcome {
+                    notes: vec![INTRODUCED.to_owned()],
+                    ..RuleOutcome::default()
+                });
+            }
+            BaseFile::Present { commit, bytes } => (commit, bytes),
+        };
+        let base_policy = parse_base(base, &commit, bytes)?;
+        Ok(RuleOutcome {
+            findings: compare::weakenings(&base_policy, current),
+            notes: Vec::new(),
+            // R-025: lowering this rule cannot weaken its own result.
+            level_override: base_policy
+                .rule(self.id())
+                .and_then(|rule| rule.level.enabled()),
+        })
     }
+}
+
+/// An error that config validation should have made impossible.
+fn internal(reason: &str) -> RuleError {
+    RuleError {
+        reason: format!("{reason}; this is a bug in Foundry"),
+        help: None,
+    }
+}
+
+/// Decodes and validates the base `foundry.toml` (R-014).
+fn parse_base(base: &str, commit: &str, bytes: Vec<u8>) -> Result<Config, RuleError> {
+    let at = format!("`{CONFIG_FILE}` at {base:?} (commit {commit})");
+    let help = Some(format!(
+        "Fix `{CONFIG_FILE}` on the base branch, or set `base` to a revision with a valid \
+         policy."
+    ));
+    let source = String::from_utf8(bytes).map_err(|_| RuleError {
+        reason: format!("{at} is not valid UTF-8"),
+        help: help.clone(),
+    })?;
+    Config::parse(&source).map_err(|errors| RuleError {
+        reason: format!(
+            "{at} is not a valid policy:\n{}",
+            errors.iter().map(describe).collect::<Vec<_>>().join("\n")
+        ),
+        help,
+    })
+}
+
+/// One base config error as `line:column: key: message`, leaving out unknown parts.
+fn describe(error: &ConfigError) -> String {
+    let mut text = String::new();
+    if let Some(line) = error.line {
+        text.push_str(&format!("{line}:"));
+        if let Some(column) = error.column {
+            text.push_str(&format!("{column}:"));
+        }
+        text.push(' ');
+    }
+    if let Some(key) = &error.key {
+        text.push_str(&format!("{key}: "));
+    }
+    text.push_str(&error.message);
+    text
 }
 
 /// The text printed by `cargo foundry explain integrity.policy-weakening`.
@@ -122,3 +205,41 @@ CODEOWNERS on `foundry.toml` and the CI files is the approval gate for these."#,
 [rules]
 "integrity.policy-weakening" = { level = "deny", base = "origin/main" }"#,
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_run_without_a_loaded_policy_is_an_error() {
+        let error = PolicyWeakening
+            .run(&CheckContext::new(".", "cargo"))
+            .expect_err("no policy");
+        assert!(error.reason.contains("no policy was loaded"), "{error:?}");
+    }
+
+    // DES-0004 R-014: the error names the base commit and every parse error.
+    #[test]
+    fn an_invalid_base_names_the_commit_and_the_errors() {
+        let error = parse_base(
+            "main",
+            "abc123",
+            b"schema-version = 1\ncolour = 1\n".to_vec(),
+        )
+        .expect_err("invalid base");
+        assert!(
+            error
+                .reason
+                .starts_with("`foundry.toml` at \"main\" (commit abc123) is not a valid policy:\n"),
+            "{error:?}"
+        );
+        assert!(
+            error.reason.contains("2:1: colour: unknown key `colour`"),
+            "{error:?}"
+        );
+        assert!(error.help.is_some());
+
+        let error = parse_base("main", "abc123", vec![0xff]).expect_err("not UTF-8");
+        assert!(error.reason.ends_with("is not valid UTF-8"), "{error:?}");
+    }
+}

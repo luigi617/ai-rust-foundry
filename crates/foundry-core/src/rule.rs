@@ -9,7 +9,7 @@ use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use crate::config::Boundary;
+use crate::config::{Boundary, Config};
 
 /// The stable ID of a rule, for example `tool.fmt`.
 ///
@@ -234,6 +234,7 @@ pub struct CheckContext {
     cargo: OsString,
     manifest_path: Option<PathBuf>,
     boundaries: Vec<Boundary>,
+    policy: Option<Config>,
     progress: Option<fn(&str)>,
 }
 
@@ -246,6 +247,7 @@ impl CheckContext {
             cargo: cargo.into(),
             manifest_path: None,
             boundaries: Vec::new(),
+            policy: None,
             progress: None,
         }
     }
@@ -265,6 +267,14 @@ impl CheckContext {
     #[must_use]
     pub fn with_boundaries(mut self, boundaries: Vec<Boundary>) -> Self {
         self.boundaries = boundaries;
+        self
+    }
+
+    /// Sets the policy loaded for this run: the `foundry.toml` on disk, which
+    /// `integrity.policy-weakening` compares with its base version (DES-0004 R-006).
+    #[must_use]
+    pub fn with_policy(mut self, policy: Config) -> Self {
+        self.policy = Some(policy);
         self
     }
 
@@ -295,6 +305,11 @@ impl CheckContext {
     /// The architecture boundaries, in file order.
     pub fn boundaries(&self) -> &[Boundary] {
         &self.boundaries
+    }
+
+    /// The policy loaded for this run, if any.
+    pub fn policy(&self) -> Option<&Config> {
+        self.policy.as_ref()
     }
 
     /// Reports one line of progress, such as the command a rule is about to run.

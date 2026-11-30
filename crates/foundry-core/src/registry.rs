@@ -31,7 +31,7 @@ pub fn ids() -> impl Iterator<Item = RuleId> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rule::{CheckContext, Level, ParamType};
+    use crate::rule::{Level, ParamType};
 
     #[test]
     fn rules_are_sorted_by_unique_id() {
@@ -110,14 +110,5 @@ mod tests {
             );
             assert_eq!(rule.disabled_notice(), expected, "{}", rule.id());
         }
-    }
-
-    #[test]
-    fn unbuilt_rules_are_errors() {
-        let rule = find("integrity.policy-weakening").expect("known rule");
-        let err = rule
-            .run(&CheckContext::new(".", "cargo"))
-            .expect_err("rule is a stub");
-        assert!(!err.reason.is_empty());
     }
 }

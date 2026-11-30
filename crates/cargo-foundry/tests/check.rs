@@ -1,7 +1,7 @@
 //! End-to-end tests of `cargo foundry check` (DES-0001 sections 3.2.1, 3.2.3, 3.2.4).
 //!
-//! `integrity.policy-weakening` does not do its checks yet: it returns an error. That is
-//! a real "cannot complete" case, so these tests use it for `error` results. The Cargo
+//! `integrity.policy-weakening` with a `base` that does not resolve, or outside a git
+//! work tree, cannot complete, so these tests use it for `error` results. The Cargo
 //! shim exits 0 for tool commands, so the tool rules pass unless a test sets a shim
 //! behavior. Rule-specific behavior is tested in a file per rule, for example
 //! `tests/arch.rs`.
@@ -197,6 +197,7 @@ fn a_rule_that_cannot_complete_is_an_error() {
 "tool.test" = "allow"
 "#,
     );
+    fixture.commit_base();
 
     let (code, report) = check_json(&mut fixture.foundry(&["check", "--format", "json"]));
     assert_eq!(code, 1);
@@ -208,11 +209,8 @@ fn a_rule_that_cannot_complete_is_an_error() {
     assert_eq!(result["level"], "deny");
     assert_eq!(result["status"], "error");
     assert!(result["error"].as_str().is_some_and(|e| !e.is_empty()));
-    // The placeholder rule has no help yet. T-020 requires a non-null help
-    // explaining how to fetch the ref; that arrives with DES-0004
-    // (feat/integrity-rule), which must tighten this to
-    // `result["error-help"].as_str().is_some_and(|h| !h.is_empty())`.
-    assert_eq!(result["error-help"], Value::Null);
+    let help = result["error-help"].as_str().expect("error-help");
+    assert!(help.contains("git fetch"), "{help}");
     assert_eq!(result["diagnostics"], json!([]));
 
     fixture
