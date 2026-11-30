@@ -111,9 +111,18 @@ fn warns_that_clippy_and_test_run_project_code() {
     }
 }
 
-// DES-0004 R-029 and R-009 are visible in the explanation.
+// DES-0004 R-009, DES-0003 R-026
 #[test]
-fn policy_weakening_does_not_accept_exceptions() {
-    let text = explanation("integrity.policy-weakening");
-    assert!(text.contains("\nExceptions: not accepted"), "{text}");
+fn shows_whether_exceptions_are_accepted() {
+    for id in [
+        "integrity.policy-weakening",
+        "tool.clippy",
+        "tool.fmt",
+        "tool.test",
+    ] {
+        let text = explanation(id);
+        assert!(text.contains("\nExceptions: not accepted"), "{id}: {text}");
+    }
+    let text = explanation("arch.crate-dependency");
+    assert!(text.contains("\nExceptions: accepted\n"), "{text}");
 }
