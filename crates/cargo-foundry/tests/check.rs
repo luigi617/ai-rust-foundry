@@ -201,7 +201,11 @@ fn a_rule_that_cannot_complete_is_an_error() {
     assert_eq!(result["level"], "deny");
     assert_eq!(result["status"], "error");
     assert!(result["error"].as_str().is_some_and(|e| !e.is_empty()));
-    assert!(result.get("error-help").is_some());
+    // The placeholder rule has no help yet. T-020 requires a non-null help
+    // explaining how to fetch the ref; that arrives with DES-0004
+    // (feat/integrity-rule), which must tighten this to
+    // `result["error-help"].as_str().is_some_and(|h| !h.is_empty())`.
+    assert_eq!(result["error-help"], Value::Null);
     assert_eq!(result["diagnostics"], json!([]));
 
     fixture
