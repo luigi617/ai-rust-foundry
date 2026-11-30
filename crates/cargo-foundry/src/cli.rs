@@ -9,8 +9,15 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 /// Top-level command, as invoked by Cargo.
+///
+/// The user-facing help text is set explicitly so this comment stays internal.
 #[derive(Debug, Parser)]
-#[command(name = "cargo", bin_name = "cargo")]
+#[command(
+    name = "cargo",
+    bin_name = "cargo",
+    about = "AI-Native Rust Foundry; run it as `cargo foundry`.",
+    long_about = None
+)]
 pub enum Cargo {
     /// Check a Rust workspace against its `foundry.toml` policy.
     #[command(version)]
