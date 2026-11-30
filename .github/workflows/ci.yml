@@ -25,3 +25,19 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
         run: cargo test --workspace
+
+  foundry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # integrity.policy-weakening compares foundry.toml with `origin/main`, which
+          # must exist locally.
+          fetch-depth: 0
+      - name: Fetch the policy base
+        run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Foundry check
+        run: cargo run -p cargo-foundry -- foundry check

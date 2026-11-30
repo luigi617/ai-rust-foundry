@@ -1,0 +1,15 @@
+# Foundry policy. Run `cargo foundry explain <RULE-ID>` for details on any rule.
+schema-version = 1
+
+[rules]
+"arch.crate-dependency" = "deny"
+"tool.fmt" = "deny"
+"tool.clippy" = "deny"
+"tool.test" = "deny"
+# Set `base` to the branch that changes are merged into.
+"integrity.policy-weakening" = { level = "deny", base = "origin/main" }
+
+[[architecture.boundaries]]
+from = "foundry-core"
+deny = ["cargo-foundry"]
+reason = "foundry-core is the library behind the CLI; the CLI depends on it, never the other way round."
