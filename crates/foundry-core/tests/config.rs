@@ -1,7 +1,7 @@
 //! Library tests for loading and validating `foundry.toml` (DES-0001 section 3.2.2,
 //! DES-0002 section 3.2, DES-0004 section 3.2).
 
-use foundry_core::config::{Config, ConfigError};
+use foundry_core::config::{Config, ConfigError, INIT_TEMPLATE};
 use foundry_core::{Level, ParamValue, RuleId, registry};
 
 /// A valid start for a file: the schema version and the one rule that needs a parameter.
@@ -692,4 +692,26 @@ fn load_reports_invalid_utf8() {
     let errors = Config::load(dir.path()).expect_err("not UTF-8");
     assert_eq!(errors.len(), 1);
     assert!(errors[0].message.contains("UTF-8"), "{}", errors[0].message);
+}
+
+// DES-0001 T-005 (R-008, R-009), DES-0004 T-034 (R-027)
+#[test]
+fn init_template_is_valid_and_lists_every_rule_at_deny() {
+    let config = config(INIT_TEMPLATE);
+    assert_eq!(config.rules().len(), registry::all().len());
+    for rule in config.rules() {
+        assert!(rule.line.is_some(), "`{}` is not listed", rule.id);
+        assert_eq!(rule.level, Level::Deny, "{}", rule.id);
+    }
+    let integrity = config
+        .rule(RuleId::new("integrity.policy-weakening"))
+        .expect("known rule");
+    assert_eq!(
+        integrity.params.get("base"),
+        Some(&ParamValue::String("origin/main".to_owned()))
+    );
+    assert!(INIT_TEMPLATE.contains(
+        "# Set `base` to the branch that changes are merged into.\n\
+         \"integrity.policy-weakening\""
+    ));
 }

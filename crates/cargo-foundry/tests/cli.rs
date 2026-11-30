@@ -90,7 +90,7 @@ fn documented_options_are_accepted() {
         .assert()
         .code(2)
         .stdout(predicate::str::is_empty())
-        .stderr(predicate::str::contains("not implemented yet"));
+        .stderr(predicate::str::contains("no Cargo workspace found"));
 }
 
 // DES-0001 section 3.2.1: `cargo foundry --help | --version`.

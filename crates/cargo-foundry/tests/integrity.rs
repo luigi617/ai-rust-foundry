@@ -893,3 +893,66 @@ fn a_disabled_rule_shows_its_notice() {
         predicate::str::is_match(format!(r"(?m)^disabled: .*\n  note: {notice}$")).expect("regex"),
     );
 }
+
+/// Runs `init` with the git shim on `PATH`, asserts that it ran no git and printed
+/// nothing about `base`, and returns the file it wrote (DES-0004 R-028).
+fn init_without_git(fixture: &Fixture) -> String {
+    let shim = GitShim::new(fixture);
+    let mut cmd = fixture.foundry(&["init"]);
+    shim.install(&mut cmd);
+    let output = cmd.output().expect("run init");
+    assert_eq!(output.status.code(), Some(0));
+    let printed = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(!printed.contains("base"), "{printed}");
+    assert_eq!(shim.calls(), []);
+    let written = fs::read_to_string(fixture.root().join("foundry.toml")).expect("created");
+    assert!(
+        written.contains(
+            "# Set `base` to the branch that changes are merged into.\n\
+             \"integrity.policy-weakening\" = { level = \"deny\", base = \"origin/main\" }\n"
+        ),
+        "{written}"
+    );
+    written
+}
+
+// DES-0004 T-034 (a)
+#[test]
+fn init_writes_origin_main_even_when_origin_head_differs() {
+    let fixture = Fixture::new();
+    fixture.commit_base();
+    fixture.git("ws", &["update-ref", "refs/remotes/origin/trunk", "HEAD"]);
+    fixture.git(
+        "ws",
+        &[
+            "symbolic-ref",
+            "refs/remotes/origin/HEAD",
+            "refs/remotes/origin/trunk",
+        ],
+    );
+
+    init_without_git(&fixture);
+
+    let (code, result) = check(&fixture);
+    assert_eq!(result["status"], "passed", "{result}");
+    assert_eq!(result["notes"], json!([INTRODUCED]));
+    assert_eq!(code, 0);
+}
+
+// DES-0004 T-034 (b)
+#[test]
+fn init_in_a_repository_without_a_remote_gives_an_error_with_fetch_help() {
+    let fixture = Fixture::new();
+    fixture.git("ws", &["init", "-q", "-b", "main"]);
+    fixture.git("ws", &["add", "-A"]);
+    fixture.git("ws", &["commit", "-q", "-m", "base"]);
+
+    init_without_git(&fixture);
+
+    let result = assert_error(&fixture);
+    assert!(error_help(&result).contains("git fetch"), "{result}");
+}

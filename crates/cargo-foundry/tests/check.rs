@@ -354,7 +354,7 @@ fn runs_the_cargo_the_user_chose() {
     assert_eq!(fixture.shim_log().len(), 3);
 }
 
-// DES-0001 T-032: `check` and `explain` give the same results without a network.
+// DES-0001 T-032: `check`, `explain` and `init` give the same results without a network.
 #[test]
 fn works_without_a_network() {
     if !cfg!(target_os = "linux") {
@@ -387,4 +387,24 @@ fn works_without_a_network() {
         assert_eq!(offline.status.code(), normal.status.code(), "{args:?}");
         assert_eq!(offline.stdout, normal.stdout, "{args:?}");
     }
+
+    // `init` writes a file, so each run gets its own workspace.
+    let normal = Fixture::new();
+    normal.foundry(&["init"]).assert().code(0);
+    let offline = Fixture::new();
+    let status = std::process::Command::new("unshare")
+        .arg("-rn")
+        .arg(&binary)
+        .args(["foundry", "init"])
+        .current_dir(offline.root())
+        .env("CARGO", offline.shim())
+        .env("REAL_CARGO", env!("CARGO"))
+        .env("SHIM_LOG", offline.path("shim.log"))
+        .status()
+        .expect("offline init");
+    assert_eq!(status.code(), Some(0));
+    assert_eq!(
+        fs::read(offline.root().join("foundry.toml")).expect("offline file"),
+        fs::read(normal.root().join("foundry.toml")).expect("normal file")
+    );
 }

@@ -3,6 +3,7 @@
 mod check;
 mod cli;
 mod explain;
+mod init;
 mod workspace;
 
 use std::process::ExitCode;
@@ -21,9 +22,6 @@ fn main() -> ExitCode {
     match foundry.command {
         Command::Check(args) => check::run(&args),
         Command::Explain(args) => explain::run(&args),
-        Command::Init(_) => {
-            eprintln!("error: `cargo foundry init` is not implemented yet");
-            ExitCode::from(EXIT_USAGE)
-        }
+        Command::Init(args) => init::run(&args),
     }
 }

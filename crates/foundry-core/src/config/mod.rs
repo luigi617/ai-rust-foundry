@@ -25,6 +25,11 @@ use crate::rule::{Level, ParamValue, Rule, RuleId};
 /// The name of the policy file in the workspace root.
 pub const CONFIG_FILE: &str = "foundry.toml";
 
+/// The `foundry.toml` that `cargo foundry init` writes (DES-0001 section 3.2.1). It is
+/// valid as written and lists every rule with an explicit level (DES-0001 R-008,
+/// R-009; DES-0004 R-027).
+pub const INIT_TEMPLATE: &str = include_str!("init-template.toml");
+
 /// The `schema-version` values this version of Foundry accepts (DES-0001 R-015).
 const SCHEMA_VERSIONS: [i64; 1] = [1];
 
