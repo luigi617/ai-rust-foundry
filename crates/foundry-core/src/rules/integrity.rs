@@ -1,5 +1,6 @@
 //! `integrity.policy-weakening`: protecting the policy from weakening (DES-0004).
 
+use crate::config::Config;
 use crate::rule::{
     CheckContext, DocSection, Level, ParamSpec, ParamType, ParamValue, Rule, RuleDoc, RuleError,
     RuleId, RuleOutcome,
@@ -60,7 +61,7 @@ impl Rule for PolicyWeakening {
         }
     }
 
-    fn run(&self, _ctx: &CheckContext) -> Result<RuleOutcome, RuleError> {
+    fn run(&self, _ctx: &CheckContext, _config: &Config) -> Result<RuleOutcome, RuleError> {
         super::not_implemented()
     }
 }

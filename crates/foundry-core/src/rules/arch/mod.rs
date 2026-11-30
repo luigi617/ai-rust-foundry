@@ -1,8 +1,18 @@
 //! `arch.crate-dependency`: crate dependency boundaries (DES-0002).
 
+mod check;
+mod manifest;
+mod metadata;
+
+use std::fs;
+
+use crate::config::Config;
 use crate::rule::{
     CheckContext, DocSection, Level, ParamSpec, Rule, RuleDoc, RuleError, RuleId, RuleOutcome,
 };
+
+/// The note of a run with no boundaries (DES-0002 R-034).
+const NO_BOUNDARIES: &str = "no architecture boundaries configured";
 
 /// Workspace crates must not depend directly on crates that a boundary denies.
 pub(crate) struct CrateDependency;
@@ -36,8 +46,22 @@ impl Rule for CrateDependency {
         &DOC
     }
 
-    fn run(&self, _ctx: &CheckContext) -> Result<RuleOutcome, RuleError> {
-        super::not_implemented()
+    fn run(&self, ctx: &CheckContext, config: &Config) -> Result<RuleOutcome, RuleError> {
+        let boundaries = config.boundaries();
+        // DES-0002 R-033 to R-035: nothing to check, so Cargo is not run.
+        if boundaries.is_empty() {
+            return Ok(RuleOutcome {
+                notes: vec![NO_BOUNDARIES.to_owned()],
+                ..RuleOutcome::default()
+            });
+        }
+        let metadata = metadata::load(ctx)?;
+        let findings =
+            check::diagnostics(boundaries, &metadata, |path| fs::read_to_string(path).ok());
+        Ok(RuleOutcome {
+            findings,
+            ..RuleOutcome::default()
+        })
     }
 }
 
@@ -146,3 +170,46 @@ from = "my-api-*"
 deny = ["my-infra-postgres"]
 include-dev = true"#,
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config(body: &str) -> Config {
+        Config::parse(&format!(
+            "schema-version = 1\n[rules]\n\"integrity.policy-weakening\" = \"allow\"\n{body}"
+        ))
+        .unwrap_or_else(|errors| panic!("invalid test config: {errors:#?}"))
+    }
+
+    // DES-0002 T-033: R-033, R-034, R-035. A Cargo program that cannot start would
+    // make the rule an error, so passing shows that Cargo was not run.
+    #[test]
+    fn no_boundaries_passes_without_running_cargo() {
+        let ctx = CheckContext::new(".", "/does/not/exist/cargo");
+        let outcome = CrateDependency
+            .run(&ctx, &config(""))
+            .expect("no Cargo call");
+        assert!(outcome.findings.is_empty());
+        assert_eq!(outcome.notes, [NO_BOUNDARIES]);
+    }
+
+    // DES-0002 T-021: R-020, R-022.
+    #[test]
+    fn cargo_that_cannot_start_is_an_error() {
+        let root = tempfile::tempdir().expect("temporary directory");
+        let ctx = CheckContext::new(root.path(), "/does/not/exist/cargo");
+        let config = config("[[architecture.boundaries]]\nfrom = \"a\"\ndeny = [\"b\"]\n");
+        let error = CrateDependency
+            .run(&ctx, &config)
+            .expect_err("cargo cannot start");
+        assert!(
+            error
+                .reason
+                .starts_with("could not run `/does/not/exist/cargo`: "),
+            "{}",
+            error.reason
+        );
+        assert!(error.reason.len() > "could not run `/does/not/exist/cargo`: ".len());
+    }
+}

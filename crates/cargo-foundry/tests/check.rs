@@ -1,7 +1,8 @@
 //! End-to-end tests of `cargo foundry check` (DES-0001 sections 3.2.1, 3.2.3, 3.2.4).
 //!
-//! The rules do not do their checks yet: each one returns an error. That is a real
-//! "cannot complete" case, so these tests use it for `error` results.
+//! Most rules do not do their checks yet: each of them returns an error. That is a real
+//! "cannot complete" case, so these tests use it for `error` results. Rule-specific
+//! behavior is tested in a file per rule, for example `tests/arch.rs`.
 
 #![cfg(unix)]
 
@@ -247,7 +248,11 @@ fn passes_with_nothing_to_report() {
 // DES-0001 T-029: `warn` errors are reported in full but do not fail the check.
 #[test]
 fn warn_errors_do_not_change_the_exit_code() {
-    let fixture = Fixture::with_config(ALL_WARN);
+    // A boundary over a broken manifest makes `arch.crate-dependency` an error too.
+    let fixture = Fixture::with_config(&format!(
+        "{ALL_WARN}\n[[architecture.boundaries]]\nfrom = \"a\"\ndeny = [\"b\"]\n"
+    ));
+    fixture.write("ws/crates/a/Cargo.toml", "[package\n");
 
     let (code, report) = check_json(&mut fixture.foundry(&["check", "--format", "json"]));
     assert_eq!(code, 0);
@@ -264,7 +269,9 @@ fn warn_errors_do_not_change_the_exit_code() {
     let stdout = String::from_utf8_lossy(&output.get_output().stdout).into_owned();
     for result in results {
         let rule = result["rule"].as_str().expect("rule");
+        // A multi-line reason continues on indented lines below the ERROR line.
         let reason = result["error"].as_str().expect("reason");
+        let reason = reason.lines().next().unwrap_or_default();
         let line = stdout
             .lines()
             .find(|line| line.starts_with("ERROR") && line.contains(rule))

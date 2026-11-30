@@ -7,6 +7,9 @@
 //!   passes `locate-project` and `metadata` to the real `cargo` (`$REAL_CARGO`), and
 //!   exits 0 with no output for every other command;
 //! - `elsewhere/`: an empty directory outside the workspace.
+//!
+//! Each test binary compiles this module and uses only part of it.
+#![allow(dead_code)]
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;

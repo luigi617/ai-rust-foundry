@@ -33,6 +33,50 @@ impl Pattern {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// Whether the pattern covers the whole of `name` (DES-0002 R-007 to R-010).
+    ///
+    /// `*` matches zero or more characters. Every other character matches itself,
+    /// ignoring ASCII case, except that `-` and `_` match each other. Characters that are
+    /// not ASCII can only be matched by `*`.
+    pub fn matches(&self, name: &str) -> bool {
+        let pattern = self.0.as_bytes();
+        let name = name.as_bytes();
+        // Greedy matching that backtracks only to the most recent `*`: with a single
+        // wildcard kind, this finds a match whenever one exists.
+        let (mut p, mut n) = (0, 0);
+        let mut last_star: Option<(usize, usize)> = None;
+        while n < name.len() {
+            match pattern.get(p) {
+                Some(b'*') => {
+                    last_star = Some((p, n));
+                    p += 1;
+                }
+                Some(&c) if fold(c) == fold(name[n]) => {
+                    p += 1;
+                    n += 1;
+                }
+                _ => match last_star {
+                    Some((star, matched)) => {
+                        p = star + 1;
+                        n = matched + 1;
+                        last_star = Some((star, n));
+                    }
+                    None => return false,
+                },
+            }
+        }
+        pattern[p..].iter().all(|&c| c == b'*')
+    }
+}
+
+/// A byte with ASCII case and the `-`/`_` difference removed.
+fn fold(byte: u8) -> u8 {
+    if byte == b'_' {
+        b'-'
+    } else {
+        byte.to_ascii_lowercase()
+    }
 }
 
 impl fmt::Display for Pattern {
@@ -50,6 +94,44 @@ mod tests {
         for text in ["my-infra", "my_api_*", "*", "A9"] {
             assert_eq!(Pattern::parse(text).map(|p| p.to_string()), Ok(text.into()));
         }
+    }
+
+    fn matches(pattern: &str, name: &str) -> bool {
+        Pattern::parse(pattern)
+            .expect("valid pattern")
+            .matches(name)
+    }
+
+    // DES-0002 T-007: R-007, R-008.
+    #[test]
+    fn stars_match_any_run_and_the_whole_name_must_match() {
+        assert!(matches("my-api-*", "my-api-http"));
+        assert!(!matches("my-api-*", "my-api"));
+        assert!(!matches("my-api-*", "other-my-api-x"));
+        assert!(matches("my-infra*", "my-infra"));
+        assert!(matches("*", ""));
+        assert!(matches("*", "anything"));
+        assert!(matches("a*b*c", "aXbYbZc"));
+        assert!(!matches("a*b*c", "aXbYbZ"));
+        assert!(matches("*-x", "a-b-x"));
+        assert!(!matches("my-infra", "my-infra2"));
+        assert!(!matches("my-infra", "my-infr"));
+    }
+
+    // DES-0002 T-008: R-009, R-010.
+    #[test]
+    fn case_and_dash_underscore_are_ignored() {
+        assert!(matches("my-infra", "my_infra"));
+        assert!(matches("My-Infra", "my-infra"));
+        assert!(matches("my_api_*", "My-Api-Grpc"));
+        assert!(!matches("my-infra", "myinfra"));
+    }
+
+    #[test]
+    fn non_ascii_characters_only_match_stars() {
+        assert!(matches("caf*", "café"));
+        assert!(!matches("cafe", "café"));
+        assert!(matches("*", "日本"));
     }
 
     // DES-0002 T-006.

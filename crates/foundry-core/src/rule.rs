@@ -9,6 +9,8 @@ use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use crate::config::Config;
+
 /// The stable ID of a rule, for example `tool.fmt`.
 ///
 /// Rule IDs are never renamed (DES-0001 section 3.4). They order and compare as strings,
@@ -230,6 +232,7 @@ pub struct RuleError {
 pub struct CheckContext {
     root: PathBuf,
     cargo: OsString,
+    manifest_path: Option<PathBuf>,
 }
 
 impl CheckContext {
@@ -239,7 +242,18 @@ impl CheckContext {
         Self {
             root: root.into(),
             cargo: cargo.into(),
+            manifest_path: None,
         }
+    }
+
+    /// Sets the `--manifest-path` the user gave. Cargo commands that select the
+    /// workspace pass it on. A relative path is resolved against the directory Cargo
+    /// commands run in, which is [`root`](Self::root), so callers should make it
+    /// absolute.
+    #[must_use]
+    pub fn with_manifest_path(mut self, path: impl Into<PathBuf>) -> Self {
+        self.manifest_path = Some(path.into());
+        self
     }
 
     /// The workspace root: the directory that holds the root `Cargo.toml` and
@@ -251,6 +265,11 @@ impl CheckContext {
     /// The program to run for every Cargo command.
     pub fn cargo(&self) -> &OsStr {
         &self.cargo
+    }
+
+    /// The `--manifest-path` the user gave, if any.
+    pub fn manifest_path(&self) -> Option<&Path> {
+        self.manifest_path.as_deref()
     }
 }
 
@@ -283,13 +302,14 @@ pub trait Rule: Sync {
     fn check_param(&self, _name: &str, _value: &ParamValue) -> Result<(), String> {
         Ok(())
     }
-    /// Runs the rule.
+    /// Runs the rule against the workspace in `ctx`, with the validated `config` the
+    /// rule's level and parameters came from.
     ///
     /// # Errors
     ///
     /// Returns a [`RuleError`] when the rule cannot complete, for example because a
     /// tool it needs cannot be started.
-    fn run(&self, ctx: &CheckContext) -> Result<RuleOutcome, RuleError>;
+    fn run(&self, ctx: &CheckContext, config: &Config) -> Result<RuleOutcome, RuleError>;
 }
 
 #[cfg(test)]

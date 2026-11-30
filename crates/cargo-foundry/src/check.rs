@@ -51,7 +51,13 @@ fn load(args: &CheckArgs) -> Result<(Config, CheckContext), Vec<ConfigError>> {
     let root = workspace::locate_root(&cargo, args.manifest_path.as_deref())
         .map_err(|reason| vec![no_workspace(reason)])?;
     let config = Config::load(&root)?;
-    Ok((config, CheckContext::new(root, cargo)))
+    let mut ctx = CheckContext::new(root, cargo);
+    if let Some(path) = &args.manifest_path {
+        // Rules run Cargo in the workspace root, so a relative path must not depend on
+        // the directory Foundry was started in.
+        ctx = ctx.with_manifest_path(std::path::absolute(path).unwrap_or_else(|_| path.clone()));
+    }
+    Ok((config, ctx))
 }
 
 /// The config error for a run with no workspace root. It has no file, position or key.
