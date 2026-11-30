@@ -107,6 +107,7 @@ dependencies = [
  "clap",
  "foundry-core",
  "predicates",
+ "serde_json",
  "tempfile",
 ]
 

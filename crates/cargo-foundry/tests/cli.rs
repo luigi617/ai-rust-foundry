@@ -61,9 +61,11 @@ fn subcommands_exist() {
     }
 }
 
-// DES-0001 R-001: the documented options are accepted.
+// DES-0001 R-001: the documented options are accepted. Outside a Cargo project they get
+// past argument parsing and stop at the missing workspace, not at a usage error.
 #[test]
 fn documented_options_are_accepted() {
+    let dir = tempfile::tempdir().expect("temporary directory");
     for args in [
         &[
             "check",
@@ -73,15 +75,22 @@ fn documented_options_are_accepted() {
             "Cargo.toml",
         ][..],
         &["check", "--format", "json"],
-        &["init", "--manifest-path", "Cargo.toml"],
     ] {
         foundry()
+            .current_dir(dir.path())
             .args(args)
             .assert()
             .code(2)
-            .stdout(predicate::str::is_empty())
-            .stderr(predicate::str::contains("not implemented yet"));
+            .stdout(predicate::str::contains("no Cargo workspace found"))
+            .stderr(predicate::str::is_empty());
     }
+    foundry()
+        .current_dir(dir.path())
+        .args(["init", "--manifest-path", "Cargo.toml"])
+        .assert()
+        .code(2)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("not implemented yet"));
 }
 
 // DES-0001 section 3.2.1: `cargo foundry --help | --version`.
