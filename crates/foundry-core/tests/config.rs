@@ -200,6 +200,22 @@ fn unknown_rule_ids() {
     assert_eq!(in_exception.help.as_deref(), Some(known));
 }
 
+// DES-0001 T-011: an unquoted dotted key is a nested table, so the help says to quote it.
+#[test]
+fn unquoted_dotted_rule_id() {
+    let dotted = error(&with_head("tool.fmt = \"deny\"\n"));
+    assert_eq!(dotted.key.as_deref(), Some("rules.tool"));
+    assert_eq!(dotted.message, "unknown rule ID `tool`");
+    let help = dotted.help.unwrap_or_default();
+    assert!(
+        help.starts_with(
+            "write `\"tool.fmt\" = ...` with quotes; an unquoted dotted key creates a nested table"
+        ),
+        "{help}"
+    );
+    assert!(help.contains("known rule IDs: "), "{help}");
+}
+
 // DES-0001 T-012.
 #[test]
 fn invalid_level() {

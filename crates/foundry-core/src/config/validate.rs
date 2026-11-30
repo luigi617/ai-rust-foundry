@@ -138,10 +138,22 @@ impl Validator<'_> {
                 Some(rule) => {
                     listed.insert(rule.id(), self.rule_entry(rule, &entry.value, &entry_path));
                 }
-                None => self.unknown_rule(&entry.key, entry.key_pos, &entry_path),
+                None => {
+                    let dotted = self.dotted_rule_id(&entry.key, &entry.value);
+                    self.unknown_rule(&entry.key, entry.key_pos, &entry_path, dotted);
+                }
             }
         }
         listed
+    }
+
+    /// The known rule ID that an unquoted dotted key such as `tool.fmt = "deny"` was
+    /// meant to be. TOML reads that key as the nested table `tool = { fmt = "deny" }`.
+    fn dotted_rule_id(&self, key: &str, node: &Node) -> Option<String> {
+        node.as_table()?
+            .iter()
+            .map(|sub| format!("{key}.{}", sub.key))
+            .find(|id| self.find_rule(id).is_some())
     }
 
     fn rule_entry(&mut self, rule: &'static dyn Rule, node: &Node, path: &KeyPath) -> Listed {
@@ -540,7 +552,7 @@ impl Validator<'_> {
 
     fn exception_rule(&mut self, text: &str, pos: Option<usize>, path: &KeyPath) -> Option<RuleId> {
         let Some(rule) = self.find_rule(text) else {
-            self.unknown_rule(text, pos, path);
+            self.unknown_rule(text, pos, path, None);
             return None;
         };
         let problem = match (rule.has_locations(), rule.accepts_exceptions()) {
@@ -573,17 +585,33 @@ impl Validator<'_> {
             .find(|rule| rule.id().as_str() == id)
     }
 
-    fn unknown_rule(&mut self, id: &str, pos: Option<usize>, path: &KeyPath) {
+    /// Reports an unknown rule ID. `dotted` is the known ID an unquoted dotted key was
+    /// meant to be, if any.
+    fn unknown_rule(
+        &mut self,
+        id: &str,
+        pos: Option<usize>,
+        path: &KeyPath,
+        dotted: Option<String>,
+    ) {
         let ids: Vec<&str> = self
             .registry
             .iter()
             .map(|rule| rule.id().as_str())
             .collect();
+        let known = format!("known rule IDs: {}", ids.join(", "));
+        let help = match dotted {
+            Some(dotted) => format!(
+                "write `\"{dotted}\" = ...` with quotes; an unquoted dotted key creates a \
+                 nested table; {known}"
+            ),
+            None => known,
+        };
         self.error(
             pos,
             Some(path),
             format!("unknown rule ID `{id}`"),
-            Some(format!("known rule IDs: {}", ids.join(", "))),
+            Some(help),
         );
     }
 
