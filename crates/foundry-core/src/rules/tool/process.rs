@@ -83,13 +83,17 @@ impl ProcessRunner for SystemRunner {
 
 /// Reads stdout and stderr to the end, each on its own thread, so that a full pipe
 /// cannot block the child (DES-0003 R-019).
+///
+/// Each pipe is closed as soon as its reader returns. If one read fails, the child
+/// then gets EPIPE on that stream and exits, so the other reader still reaches EOF
+/// instead of hanging.
 fn read_both(child: &mut Child) -> io::Result<(Vec<u8>, Vec<u8>)> {
-    let (Some(mut stdout), Some(mut stderr)) = (child.stdout.take(), child.stderr.take()) else {
+    let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
         return Err(io::Error::other("the output pipes were not created"));
     };
     thread::scope(|scope| {
-        let stderr = scope.spawn(move || read_all(&mut stderr));
-        let stdout = read_all(&mut stdout);
+        let stderr = scope.spawn(move || read_all(stderr));
+        let stdout = read_all(stdout);
         let stderr = stderr
             .join()
             .unwrap_or_else(|_| Err(io::Error::other("the stderr reader panicked")));
@@ -97,7 +101,8 @@ fn read_both(child: &mut Child) -> io::Result<(Vec<u8>, Vec<u8>)> {
     })
 }
 
-fn read_all(stream: &mut impl Read) -> io::Result<Vec<u8>> {
+/// Reads `stream` to the end, consuming it so the pipe closes when reading stops.
+fn read_all(mut stream: impl Read) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     stream.read_to_end(&mut bytes)?;
     Ok(bytes)
