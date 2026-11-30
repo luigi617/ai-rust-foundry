@@ -1,6 +1,7 @@
 //! `cargo-foundry`: the `cargo foundry` command of AI-Native Rust Foundry.
 
 mod cli;
+mod explain;
 
 use std::process::ExitCode;
 
@@ -16,8 +17,8 @@ fn main() -> ExitCode {
     // `--version` print to stdout and exit 0.
     let Cargo::Foundry(foundry) = Cargo::parse();
     let name = match foundry.command {
+        Command::Explain(args) => return explain::run(&args),
         Command::Check(_) => "check",
-        Command::Explain(_) => "explain",
         Command::Init(_) => "init",
     };
     eprintln!("error: `cargo foundry {name}` is not implemented yet");

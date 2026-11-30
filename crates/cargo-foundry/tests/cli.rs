@@ -73,7 +73,6 @@ fn documented_options_are_accepted() {
             "Cargo.toml",
         ][..],
         &["check", "--format", "json"],
-        &["explain", "tool.fmt"],
         &["init", "--manifest-path", "Cargo.toml"],
     ] {
         foundry()
