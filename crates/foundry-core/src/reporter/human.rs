@@ -227,10 +227,14 @@ fn write_result_line(out: &mut impl Write, paint: Paint, report: &Report) -> io:
 }
 
 /// Writes `text` after `first`, putting each further line of a multi-line text on its
-/// own line after `indent`.
+/// own line after `indent`. An empty first line drops the trailing spaces of `first`,
+/// so no line ends in spaces.
 fn write_text(out: &mut impl Write, first: &str, indent: &str, text: &str) -> io::Result<()> {
     let mut lines = text.lines();
-    writeln!(out, "{first}{}", lines.next().unwrap_or_default())?;
+    match lines.next() {
+        Some(line) if !line.is_empty() => writeln!(out, "{first}{line}")?,
+        _ => writeln!(out, "{}", first.trim_end())?,
+    }
     for line in lines {
         write_line(out, indent, line)?;
     }

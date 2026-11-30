@@ -550,7 +550,7 @@ Result: PASSED.
 }
 
 // DES-0001 section 3.2.4: multi-line text stays under its line, and no line ends in
-// spaces.
+// spaces, even for empty text or text that starts with a blank line.
 #[test]
 fn multi_line_text_is_indented_under_its_line() {
     static A: Fake = fake("t.a", || {
@@ -570,7 +570,16 @@ fn multi_line_text_is_indented_under_its_line() {
             output: None,
         }])
     });
-    static RULES: [&dyn Rule; 2] = [&A, &B];
+    static C: Fake = fake("t.c", || {
+        finds(vec![Finding {
+            message: "third".to_owned(),
+            location: None,
+            help: Some(String::new()),
+            output: None,
+        }])
+    });
+    static D: Fake = fake("t.d", || fails("could not run", Some("\nafter blank")));
+    static RULES: [&dyn Rule; 4] = [&A, &B, &C, &D];
     let text = human_text(&run(&RULES, ""), false);
     assert_eq!(
         text,
@@ -586,9 +595,17 @@ FAIL   t.b  (deny)  1 violation
     second
     --> x.rs
   more: cargo foundry explain t.b
+FAIL   t.c  (deny)  1 violation
+  deny: third
+    help:
+  more: cargo foundry explain t.c
+ERROR  t.d  (deny)  could not run
+  help:
+    after blank
+  more: cargo foundry explain t.d
 disabled: (none)
 
-Result: FAILED. deny: 1 failed, 1 error.
+Result: FAILED. deny: 2 failed, 2 errors.
 "
     );
     assert!(text.lines().all(|line| !line.ends_with(' ')));
