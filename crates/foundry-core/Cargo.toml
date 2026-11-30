@@ -1,0 +1,8 @@
+[package]
+name = "foundry-core"
+description = "Config, check engine, rules, diagnostics and reporters for AI-Native Rust Foundry."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
