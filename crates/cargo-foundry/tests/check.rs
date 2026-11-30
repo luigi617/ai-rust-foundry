@@ -1,8 +1,10 @@
 //! End-to-end tests of `cargo foundry check` (DES-0001 sections 3.2.1, 3.2.3, 3.2.4).
 //!
-//! Most rules do not do their checks yet: each of them returns an error. That is a real
-//! "cannot complete" case, so these tests use it for `error` results. Rule-specific
-//! behavior is tested in a file per rule, for example `tests/arch.rs`.
+//! `integrity.policy-weakening` does not do its checks yet: it returns an error. That is
+//! a real "cannot complete" case, so these tests use it for `error` results. The Cargo
+//! shim exits 0 for tool commands, so the tool rules pass unless a test sets a shim
+//! behavior. Rule-specific behavior is tested in a file per rule, for example
+//! `tests/arch.rs`.
 
 #![cfg(unix)]
 
@@ -77,7 +79,11 @@ fn uses_the_root_config_from_a_member_crate() {
         fs::read_to_string(fixture.path("ws/crates/a/foundry.toml")).expect("stray file"),
         stray
     );
-    let log = fixture.shim_log();
+    let log: Vec<String> = fixture
+        .shim_log()
+        .into_iter()
+        .filter(|line| line.starts_with("locate-project "))
+        .collect();
     assert!(log[0].starts_with("locate-project --workspace --message-format plain"));
     assert!(
         log[1].ends_with(&format!("--manifest-path {manifest}")),
@@ -253,6 +259,14 @@ fn warn_errors_do_not_change_the_exit_code() {
         "{ALL_WARN}\n[[architecture.boundaries]]\nfrom = \"a\"\ndeny = [\"b\"]\n"
     ));
     fixture.write("ws/crates/a/Cargo.toml", "[package\n");
+    // Missing tools, and a test run that is killed, make the tool rules errors.
+    fixture.behave(
+        r#"case "$*" in
+  "clippy --version"|"fmt --version") exit 1 ;;
+  "test --workspace") kill -9 $$ ;;
+esac
+"#,
+    );
 
     let (code, report) = check_json(&mut fixture.foundry(&["check", "--format", "json"]));
     assert_eq!(code, 0);

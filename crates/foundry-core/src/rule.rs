@@ -228,12 +228,13 @@ pub struct RuleError {
 }
 
 /// What a rule runs against.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct CheckContext {
     root: PathBuf,
     cargo: OsString,
     manifest_path: Option<PathBuf>,
     boundaries: Vec<Boundary>,
+    progress: Option<fn(&str)>,
 }
 
 impl CheckContext {
@@ -245,6 +246,7 @@ impl CheckContext {
             cargo: cargo.into(),
             manifest_path: None,
             boundaries: Vec::new(),
+            progress: None,
         }
     }
 
@@ -263,6 +265,14 @@ impl CheckContext {
     #[must_use]
     pub fn with_boundaries(mut self, boundaries: Vec<Boundary>) -> Self {
         self.boundaries = boundaries;
+        self
+    }
+
+    /// Sets where progress lines go, for example to stderr in human format (DES-0003
+    /// R-028). Without this call, progress lines are dropped.
+    #[must_use]
+    pub fn with_progress(mut self, progress: fn(&str)) -> Self {
+        self.progress = Some(progress);
         self
     }
 
@@ -285,6 +295,13 @@ impl CheckContext {
     /// The architecture boundaries, in file order.
     pub fn boundaries(&self) -> &[Boundary] {
         &self.boundaries
+    }
+
+    /// Reports one line of progress, such as the command a rule is about to run.
+    pub fn progress(&self, line: &str) {
+        if let Some(progress) = self.progress {
+            progress(line);
+        }
     }
 }
 

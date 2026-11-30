@@ -114,14 +114,10 @@ mod tests {
 
     #[test]
     fn unbuilt_rules_are_errors() {
-        for rule in all() {
-            if rule.id().as_str() == "arch.crate-dependency" {
-                continue;
-            }
-            let err = rule
-                .run(&CheckContext::new(".", "cargo"))
-                .expect_err("rules are stubs");
-            assert!(!err.reason.is_empty());
-        }
+        let rule = find("integrity.policy-weakening").expect("known rule");
+        let err = rule
+            .run(&CheckContext::new(".", "cargo"))
+            .expect_err("rule is a stub");
+        assert!(!err.reason.is_empty());
     }
 }

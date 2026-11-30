@@ -27,6 +27,11 @@ enum Outcome {
 pub fn run(args: &CheckArgs) -> ExitCode {
     let outcome = match load(args) {
         Ok((config, ctx)) => {
+            // DES-0003 R-028, R-029: progress lines only in human format.
+            let ctx = match args.format {
+                Format::Human => ctx.with_progress(print_progress),
+                Format::Json => ctx,
+            };
             Outcome::Report(foundry_core::check(&config, &ctx, &CheckOptions::default()))
         }
         Err(errors) => Outcome::ConfigErrors(errors),
@@ -42,6 +47,12 @@ pub fn run(args: &CheckArgs) -> ExitCode {
             ExitCode::from(EXIT_USAGE)
         }
     }
+}
+
+/// Writes one progress line to stderr. A line that cannot be written is dropped: the
+/// report on stdout is what matters.
+fn print_progress(line: &str) {
+    let _ = writeln!(io::stderr(), "{line}");
 }
 
 /// Finds the workspace root and loads its config. Nothing else is read: a

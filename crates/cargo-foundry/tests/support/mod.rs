@@ -3,9 +3,11 @@
 //! A [`Fixture`] is a temporary directory holding:
 //!
 //! - `ws/`: a Cargo workspace with member crates under `ws/crates/`;
-//! - `bin/cargo`: the Cargo shim. It appends each invocation's arguments to `shim.log`,
-//!   passes `locate-project` and `metadata` to the real `cargo` (`$REAL_CARGO`), and
-//!   exits 0 with no output for every other command;
+//! - `bin/cargo`: the Cargo shim. It appends each invocation's arguments to `shim.log`
+//!   and passes `locate-project` and `metadata` to the real `cargo` (`$REAL_CARGO`).
+//!   For `fmt`, `clippy` and `test` it also appends a [`ToolCall`] to `calls.log`, then
+//!   runs `bin/behavior.sh` if it exists (see [`Fixture::behave`]). Every other command,
+//!   and every tool command the behavior does not end, exits 0 with no output;
 //! - `elsewhere/`: an empty directory outside the workspace.
 //!
 //! Each test binary compiles this module and uses only part of it.
@@ -22,9 +24,33 @@ const SHIM: &str = r#"#!/bin/sh
 printf '%s\n' "$*" >> "$SHIM_LOG"
 case "$1" in
   locate-project|metadata) exec "$REAL_CARGO" "$@" ;;
+  fmt|clippy|test) ;;
   *) exit 0 ;;
 esac
+stdin=$(cat)
+printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$*" "$(pwd -P)" "${FOO-<unset>}" \
+  "${RUSTFLAGS-<unset>}" "${CARGO_TERM_COLOR-<unset>}" "$stdin" >> "$SHIM_CALLS"
+if [ -f "$SHIM_BEHAVIOR" ]; then . "$SHIM_BEHAVIOR"; fi
+exit 0
 "#;
+
+/// One `fmt`, `clippy` or `test` call recorded by the shim. Unset variables are
+/// recorded as `<unset>`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolCall {
+    /// The arguments, joined with spaces.
+    pub args: String,
+    /// The physical working directory.
+    pub cwd: PathBuf,
+    /// `$FOO`.
+    pub foo: String,
+    /// `$RUSTFLAGS`.
+    pub rustflags: String,
+    /// `$CARGO_TERM_COLOR`.
+    pub color: String,
+    /// Everything read from stdin, without trailing newlines.
+    pub stdin: String,
+}
 
 /// A temporary Cargo workspace with a Cargo shim.
 pub struct Fixture {
@@ -101,6 +127,42 @@ impl Fixture {
             .collect()
     }
 
+    /// Sets shell code that the shim runs for each `fmt`, `clippy` and `test` call, with
+    /// the arguments in `$*`. It can print output, `exit` with a code or kill itself.
+    pub fn behave(&self, script: &str) {
+        self.write("bin/behavior.sh", script);
+    }
+
+    /// The `fmt`, `clippy` and `test` calls so far, in order.
+    pub fn tool_calls(&self) -> Vec<ToolCall> {
+        fs::read_to_string(self.path("calls.log"))
+            .unwrap_or_default()
+            .lines()
+            .map(|line| {
+                let fields: Vec<&str> = line.split('\t').collect();
+                let [args, cwd, foo_var, rustflags, color, stdin] = fields[..] else {
+                    panic!("bad call record {line:?}");
+                };
+                ToolCall {
+                    args: args.to_owned(),
+                    cwd: PathBuf::from(cwd),
+                    foo: foo_var.to_owned(),
+                    rustflags: rustflags.to_owned(),
+                    color: color.to_owned(),
+                    stdin: stdin.to_owned(),
+                }
+            })
+            .collect()
+    }
+
+    /// The arguments of each `fmt`, `clippy` and `test` call so far.
+    pub fn tool_args(&self) -> Vec<String> {
+        self.tool_calls()
+            .into_iter()
+            .map(|call| call.args)
+            .collect()
+    }
+
     /// `cargo-foundry foundry <args>` run from the workspace root, with `$CARGO` set to
     /// the shim.
     pub fn foundry(&self, args: &[&str]) -> Command {
@@ -109,6 +171,8 @@ impl Fixture {
             .env("CARGO", self.shim())
             .env("REAL_CARGO", env!("CARGO"))
             .env("SHIM_LOG", self.path("shim.log"))
+            .env("SHIM_CALLS", self.path("calls.log"))
+            .env("SHIM_BEHAVIOR", self.path("bin/behavior.sh"))
             .env_remove("NO_COLOR")
             .arg("foundry")
             .args(args);

@@ -1,69 +1,6 @@
-//! `tool.fmt`, `tool.clippy` and `tool.test`: checks that run existing tools (DES-0003).
+//! The text printed by `cargo foundry explain` for the tool rules.
 
-use crate::rule::{
-    CheckContext, DocSection, Level, ParamSpec, Rule, RuleDoc, RuleError, RuleId, RuleOutcome,
-};
-
-/// A rule that runs one fixed cargo command.
-pub(crate) struct ToolRule {
-    id: RuleId,
-    doc: &'static RuleDoc,
-}
-
-/// `tool.clippy`: `cargo clippy --workspace --all-targets -- -D warnings`.
-pub(crate) static CLIPPY: ToolRule = ToolRule {
-    id: RuleId::new("tool.clippy"),
-    doc: &CLIPPY_DOC,
-};
-
-/// `tool.fmt`: `cargo fmt --all -- --check`.
-pub(crate) static FMT: ToolRule = ToolRule {
-    id: RuleId::new("tool.fmt"),
-    doc: &FMT_DOC,
-};
-
-/// `tool.test`: `cargo test --workspace`.
-pub(crate) static TEST: ToolRule = ToolRule {
-    id: RuleId::new("tool.test"),
-    doc: &TEST_DOC,
-};
-
-impl Rule for ToolRule {
-    fn id(&self) -> RuleId {
-        self.id
-    }
-
-    fn default_level(&self) -> Level {
-        Level::Deny
-    }
-
-    // DES-0003 R-024: the commands are fixed, so there are no parameters.
-    fn params(&self) -> &'static [ParamSpec] {
-        &[]
-    }
-
-    // DES-0003 R-017: one diagnostic for the whole run, without a location.
-    fn has_locations(&self) -> bool {
-        false
-    }
-
-    // DES-0003 R-026.
-    fn accepts_exceptions(&self) -> bool {
-        false
-    }
-
-    fn disabled_notice(&self) -> Option<&'static str> {
-        None
-    }
-
-    fn doc(&self) -> &'static RuleDoc {
-        self.doc
-    }
-
-    fn run(&self, _ctx: &CheckContext) -> Result<RuleOutcome, RuleError> {
-        super::not_implemented()
-    }
-}
+use crate::rule::{DocSection, RuleDoc};
 
 /// How every tool rule runs its command (DES-0003 3.2.2 to 3.2.5).
 const HOW_IT_RUNS: &str = r#"
@@ -80,7 +17,7 @@ const UNTRUSTED_CODE: &str = r#"
 This rule compiles and runs project code, including build scripts and procedural macros.
 Do not use it on untrusted code outside a sandbox."#;
 
-static CLIPPY_DOC: RuleDoc = RuleDoc {
+pub(super) static CLIPPY_DOC: RuleDoc = RuleDoc {
     summary: "Clippy must report no warnings or errors.",
     purpose: r#"
 Runs `cargo clippy --workspace --all-targets -- -D warnings` and fails when it exits with
@@ -111,7 +48,7 @@ alias that replaces the command, or removing `cargo foundry check` from CI."#,
 "tool.clippy" = "deny""#,
 };
 
-static FMT_DOC: RuleDoc = RuleDoc {
+pub(super) static FMT_DOC: RuleDoc = RuleDoc {
     summary: "Code must be formatted with rustfmt.",
     purpose: r#"
 Runs `cargo fmt --all -- --check` and fails when it exits with a non-zero code: when some
@@ -135,7 +72,7 @@ outside `foundry.toml` is not detected: `#[rustfmt::skip]` attributes, edits to
 "tool.fmt" = "deny""#,
 };
 
-static TEST_DOC: RuleDoc = RuleDoc {
+pub(super) static TEST_DOC: RuleDoc = RuleDoc {
     summary: "The workspace's tests must pass.",
     purpose: r#"
 Runs `cargo test --workspace` and fails when it exits with a non-zero code: when a test
