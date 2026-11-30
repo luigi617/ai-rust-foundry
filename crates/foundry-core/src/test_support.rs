@@ -67,7 +67,7 @@ impl Rule for Fake {
         &DOC
     }
 
-    fn run(&self, _ctx: &CheckContext, _config: &Config) -> Result<RuleOutcome, RuleError> {
+    fn run(&self, _ctx: &CheckContext) -> Result<RuleOutcome, RuleError> {
         (self.run)()
     }
 }

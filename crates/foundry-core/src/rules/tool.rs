@@ -1,6 +1,5 @@
 //! `tool.fmt`, `tool.clippy` and `tool.test`: checks that run existing tools (DES-0003).
 
-use crate::config::Config;
 use crate::rule::{
     CheckContext, DocSection, Level, ParamSpec, Rule, RuleDoc, RuleError, RuleId, RuleOutcome,
 };
@@ -61,7 +60,7 @@ impl Rule for ToolRule {
         self.doc
     }
 
-    fn run(&self, _ctx: &CheckContext, _config: &Config) -> Result<RuleOutcome, RuleError> {
+    fn run(&self, _ctx: &CheckContext) -> Result<RuleOutcome, RuleError> {
         super::not_implemented()
     }
 }

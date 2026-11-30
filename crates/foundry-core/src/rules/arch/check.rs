@@ -215,7 +215,9 @@ fn stale(number: usize, boundary: &Boundary) -> Finding {
 
 /// `path` relative to `root`, with `/` separators. A path outside `root` is kept whole.
 fn relative_path(path: &Path, root: &Path) -> String {
-    let relative = path.strip_prefix(root).unwrap_or(path);
+    let Ok(relative) = path.strip_prefix(root) else {
+        return path.to_string_lossy().into_owned();
+    };
     let parts: Vec<_> = relative
         .components()
         .map(|part| part.as_os_str().to_string_lossy())
@@ -415,6 +417,15 @@ mod tests {
         assert_eq!(
             relative_path(Path::new("/w/crates/a/Cargo.toml"), Path::new("/w")),
             "crates/a/Cargo.toml"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn paths_outside_the_root_stay_whole() {
+        assert_eq!(
+            relative_path(Path::new("/elsewhere/x/Cargo.toml"), Path::new("/w")),
+            "/elsewhere/x/Cargo.toml"
         );
     }
 }

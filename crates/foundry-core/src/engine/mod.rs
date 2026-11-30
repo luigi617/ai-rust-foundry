@@ -51,7 +51,7 @@ pub fn check(config: &Config, ctx: &CheckContext, options: &CheckOptions) -> Rep
                 execution: Execution::NotRun,
             }
         } else {
-            run_rule(rule, level, ctx, config, &mut used)
+            run_rule(rule, level, ctx, exceptions, &mut used)
         };
         results.push(result);
     }
@@ -80,12 +80,11 @@ fn run_rule(
     rule: &dyn Rule,
     level: EnabledLevel,
     ctx: &CheckContext,
-    config: &Config,
+    exceptions: &[Exception],
     used: &mut [bool],
 ) -> RuleResult {
     let id = rule.id();
-    let exceptions = config.exceptions();
-    match run_catching_panics(rule, ctx, config) {
+    match run_catching_panics(rule, ctx) {
         Err(error) => RuleResult {
             rule: id,
             level,
@@ -114,12 +113,8 @@ fn run_rule(
 }
 
 /// Calls [`Rule::run`] and turns a panic into an error (DES-0001 R-033).
-fn run_catching_panics(
-    rule: &dyn Rule,
-    ctx: &CheckContext,
-    config: &Config,
-) -> Result<RuleOutcome, RuleError> {
-    match panic::catch_unwind(AssertUnwindSafe(|| rule.run(ctx, config))) {
+fn run_catching_panics(rule: &dyn Rule, ctx: &CheckContext) -> Result<RuleOutcome, RuleError> {
+    match panic::catch_unwind(AssertUnwindSafe(|| rule.run(ctx))) {
         Ok(Ok(outcome)) => Ok(outcome),
         Ok(Err(error)) if error.reason.trim().is_empty() => Err(RuleError {
             reason: "rule returned an error without a reason".to_owned(),

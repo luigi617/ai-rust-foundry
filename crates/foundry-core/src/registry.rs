@@ -31,7 +31,6 @@ pub fn ids() -> impl Iterator<Item = RuleId> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Config;
     use crate::rule::{CheckContext, Level, ParamType};
 
     #[test]
@@ -115,16 +114,12 @@ mod tests {
 
     #[test]
     fn unbuilt_rules_are_errors() {
-        let config = Config::parse(
-            "schema-version = 1\n[rules]\n\"integrity.policy-weakening\" = \"allow\"\n",
-        )
-        .expect("valid config");
         for rule in all() {
             if rule.id().as_str() == "arch.crate-dependency" {
                 continue;
             }
             let err = rule
-                .run(&CheckContext::new(".", "cargo"), &config)
+                .run(&CheckContext::new(".", "cargo"))
                 .expect_err("rules are stubs");
             assert!(!err.reason.is_empty());
         }

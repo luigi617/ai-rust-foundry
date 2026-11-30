@@ -6,7 +6,6 @@ mod metadata;
 
 use std::fs;
 
-use crate::config::Config;
 use crate::rule::{
     CheckContext, DocSection, Level, ParamSpec, Rule, RuleDoc, RuleError, RuleId, RuleOutcome,
 };
@@ -46,8 +45,8 @@ impl Rule for CrateDependency {
         &DOC
     }
 
-    fn run(&self, ctx: &CheckContext, config: &Config) -> Result<RuleOutcome, RuleError> {
-        let boundaries = config.boundaries();
+    fn run(&self, ctx: &CheckContext) -> Result<RuleOutcome, RuleError> {
+        let boundaries = ctx.boundaries();
         // DES-0002 R-033 to R-035: nothing to check, so Cargo is not run.
         if boundaries.is_empty() {
             return Ok(RuleOutcome {
@@ -174,6 +173,7 @@ include-dev = true"#,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::Config;
 
     fn config(body: &str) -> Config {
         Config::parse(&format!(
@@ -187,9 +187,7 @@ mod tests {
     #[test]
     fn no_boundaries_passes_without_running_cargo() {
         let ctx = CheckContext::new(".", "/does/not/exist/cargo");
-        let outcome = CrateDependency
-            .run(&ctx, &config(""))
-            .expect("no Cargo call");
+        let outcome = CrateDependency.run(&ctx).expect("no Cargo call");
         assert!(outcome.findings.is_empty());
         assert_eq!(outcome.notes, [NO_BOUNDARIES]);
     }
@@ -198,11 +196,10 @@ mod tests {
     #[test]
     fn cargo_that_cannot_start_is_an_error() {
         let root = tempfile::tempdir().expect("temporary directory");
-        let ctx = CheckContext::new(root.path(), "/does/not/exist/cargo");
         let config = config("[[architecture.boundaries]]\nfrom = \"a\"\ndeny = [\"b\"]\n");
-        let error = CrateDependency
-            .run(&ctx, &config)
-            .expect_err("cargo cannot start");
+        let ctx = CheckContext::new(root.path(), "/does/not/exist/cargo")
+            .with_boundaries(config.boundaries().to_vec());
+        let error = CrateDependency.run(&ctx).expect_err("cargo cannot start");
         assert!(
             error
                 .reason

@@ -9,7 +9,7 @@ use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use crate::config::Config;
+use crate::config::Boundary;
 
 /// The stable ID of a rule, for example `tool.fmt`.
 ///
@@ -233,6 +233,7 @@ pub struct CheckContext {
     root: PathBuf,
     cargo: OsString,
     manifest_path: Option<PathBuf>,
+    boundaries: Vec<Boundary>,
 }
 
 impl CheckContext {
@@ -243,6 +244,7 @@ impl CheckContext {
             root: root.into(),
             cargo: cargo.into(),
             manifest_path: None,
+            boundaries: Vec::new(),
         }
     }
 
@@ -253,6 +255,14 @@ impl CheckContext {
     #[must_use]
     pub fn with_manifest_path(mut self, path: impl Into<PathBuf>) -> Self {
         self.manifest_path = Some(path.into());
+        self
+    }
+
+    /// Sets the validated `[[architecture.boundaries]]`, in file order, that
+    /// `arch.crate-dependency` checks. Without this call there are none.
+    #[must_use]
+    pub fn with_boundaries(mut self, boundaries: Vec<Boundary>) -> Self {
+        self.boundaries = boundaries;
         self
     }
 
@@ -270,6 +280,11 @@ impl CheckContext {
     /// The `--manifest-path` the user gave, if any.
     pub fn manifest_path(&self) -> Option<&Path> {
         self.manifest_path.as_deref()
+    }
+
+    /// The architecture boundaries, in file order.
+    pub fn boundaries(&self) -> &[Boundary] {
+        &self.boundaries
     }
 }
 
@@ -302,14 +317,13 @@ pub trait Rule: Sync {
     fn check_param(&self, _name: &str, _value: &ParamValue) -> Result<(), String> {
         Ok(())
     }
-    /// Runs the rule against the workspace in `ctx`, with the validated `config` the
-    /// rule's level and parameters came from.
+    /// Runs the rule.
     ///
     /// # Errors
     ///
     /// Returns a [`RuleError`] when the rule cannot complete, for example because a
     /// tool it needs cannot be started.
-    fn run(&self, ctx: &CheckContext, config: &Config) -> Result<RuleOutcome, RuleError>;
+    fn run(&self, ctx: &CheckContext) -> Result<RuleOutcome, RuleError>;
 }
 
 #[cfg(test)]
