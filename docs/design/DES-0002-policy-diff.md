@@ -2,7 +2,6 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
 | Author(s) | AI-Rust-Foundry maintainers |
 | Created | 2026-12-01 |
 | Supersedes | — |
@@ -12,7 +11,7 @@
 
 ## 1. Background / Context (Required)
 
-[DES-0001](../accepted/DES-0001-cli-config-and-check-model.md) puts every rule's level,
+[DES-0001](DES-0001-cli-config-and-check-model.md) puts every rule's level,
 parameters and exceptions in one file, `foundry.toml`. One edit to that file can turn
 any rule off. DES-0001 shows disabled rules and exceptions in the report, but a reviewer
 must still notice that they are new.
@@ -219,7 +218,7 @@ the index or files.
   config.
 - **Pros:** Covers tests, lint config, CI and instruction files.
 - **Cons:** It does not know `foundry.toml` levels and exceptions. Not yet checked if it
-  can be taught (Section 6).
+  can be taught. If it can, reconsider this command.
 - **Why rejected:** Use it for everything else. This command covers the one file only
   Foundry understands.
 
@@ -256,12 +255,3 @@ commit a base, then edit `foundry.toml`. Runs pass `--base` unless the test says
 | T-012 | Old base | Base file is bad TOML; then it names an unknown rule. | Default config, or entry skipped; one note each. | R-010 |
 | T-013 | JSON and same output | Passed, weaker and error runs in JSON; repeat from another path, with and without `NO_COLOR`. | One parseable document each with all fields; byte-identical runs; no color. | R-011 |
 | T-014 | Read-only | Fake `git` logs its calls; compare refs, index and files. | Only `merge-base` and `show`; nothing changed. | R-012 |
-
-## 6. Decision (Required)
-
-- **Outcome:**
-- **Date:**
-- **Decided by:**
-- **Rationale:**
-- **Conditions / follow-ups:** Check whether Discipline can be set up to understand
-  `foundry.toml`. If it can, reconsider this command.

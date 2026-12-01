@@ -2,7 +2,6 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
 | Author(s) | [name] |
 | Created | YYYY-MM-DD |
 | Supersedes | — |
@@ -16,7 +15,7 @@
 
 ## Instructions
 
-- Copy this file to `docs/design/proposed/DES-NNNN-short-title.md`.
+- Copy this file to `docs/design/DES-NNNN-short-title.md`.
 - Fill in every **(Required)** section and keep its marker. Other sections are
   optional; delete them if unused.
 - Replace `[placeholders]` and remove the guidance blockquotes.
@@ -26,7 +25,7 @@
 - `Amended by` and `Supersedes` are comma-separated lists of design IDs, newest first
   (prepend new IDs); `Amends` and
   `Superseded by` hold exactly one ID. For amending or superseding a design, see
-  [`docs/design/README.md`](../design/README.md#changing-an-accepted-design).
+  [`docs/design/README.md`](../design/README.md#changing-a-design).
 
 **◀ END OF INSTRUCTIONS**
 
@@ -118,13 +117,3 @@ A: [Answer]
 ## 7. Open Questions
 
 - [Question] — [owner]
-
-## 8. Decision (Required)
-
-> Completed by the decision maker.
-
-- **Outcome:** Accepted | Denied
-- **Date:**
-- **Decided by:**
-- **Rationale:**
-- **Conditions / follow-ups:**
