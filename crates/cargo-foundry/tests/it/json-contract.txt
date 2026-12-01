@@ -1,0 +1,78 @@
+# The JSON output contract, output schema version 1 (DES-0001 R-024, T-021).
+#
+# Every field path, and every value of a field with a fixed set of values, that the JSON
+# reporter can produce, by document: `report` (check), `config-error` (check, and
+# `explain` with an unknown rule ID) and `explain`.
+# `[]` marks the items of an array. Within schema version 1, fields may be added, but no
+# line here may be removed or changed.
+
+config-error field errors
+config-error field errors[].column
+config-error field errors[].file
+config-error field errors[].help
+config-error field errors[].key
+config-error field errors[].line
+config-error field errors[].message
+config-error field schema-version
+config-error field status
+config-error value status = config-error
+explain field default-level
+explain field example
+explain field fix
+explain field limits
+explain field parameters
+explain field parameters[].default
+explain field parameters[].name
+explain field parameters[].type
+explain field purpose
+explain field rule
+explain field schema-version
+explain value default-level = allow
+explain value default-level = deny
+explain value default-level = warn
+explain value parameters[].type = boolean
+explain value parameters[].type = integer
+explain value parameters[].type = string
+report field disabled
+report field results
+report field results[].diagnostics
+report field results[].diagnostics[].excepted
+report field results[].diagnostics[].excepted.index
+report field results[].diagnostics[].excepted.reason
+report field results[].diagnostics[].help
+report field results[].diagnostics[].level
+report field results[].diagnostics[].location
+report field results[].diagnostics[].location.file
+report field results[].diagnostics[].location.line
+report field results[].diagnostics[].message
+report field results[].diagnostics[].output
+report field results[].diagnostics[].rule
+report field results[].error
+report field results[].error-help
+report field results[].level
+report field results[].notes
+report field results[].rule
+report field results[].status
+report field schema-version
+report field status
+report field summary
+report field summary.error
+report field summary.failed
+report field summary.not-run
+report field summary.passed
+report field unused-exceptions
+report field unused-exceptions[].index
+report field unused-exceptions[].path
+report field unused-exceptions[].reason
+report field unused-exceptions[].rule
+report value results[].diagnostics[].level = deny
+report value results[].diagnostics[].level = warn
+report value results[].level = deny
+report value results[].level = warn
+report value results[].status = error
+report value results[].status = failed
+report value results[].status = not-run
+report value results[].status = passed
+report value status = failed
+report value status = incomplete
+report value status = passed
