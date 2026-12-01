@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted |
 | Author(s) | AI-Rust-Foundry maintainers |
 | Created | 2026-11-30 |
 | Supersedes | — |
@@ -356,8 +356,11 @@ pass, report a problem (with or without a file), fail to run, crash, or add a no
 
 ## 6. Decision (Required)
 
-- **Outcome:**
-- **Date:**
-- **Decided by:**
-- **Rationale:**
-- **Conditions / follow-ups:**
+- **Outcome:** Accepted
+- **Date:** 2026-11-30
+- **Decided by:** luigi liu
+- **Rationale:** Defines the base every rule needs: one optional config file, one trusted
+  `check` result, visible exceptions, and human and JSON output.
+- **Conditions / follow-ups:** Update the implementation to match this design: remove
+  `init`, make `foundry.toml` optional with a default config, add `explain --format json`,
+  and use the new rule and test IDs.
