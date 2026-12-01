@@ -14,23 +14,23 @@
 
 [DES-0001](../accepted/DES-0001-cli-config-and-check-model.md) defines `foundry.toml`,
 levels, statuses, path exceptions and output; a problem with no file cannot be excepted
-(R-018). A check only helps while it stays strong, and the [charter](../../charter.md) asks
-Foundry to catch weakened checks (goal G1, principle 8). The
-[research](../../research/ai-repo-problems.md) (group B) found:
+(R-018). A check only helps while it stays strong, so weakening one must never happen
+quietly. Reports on AI-written code show:
 
 | Problem | Evidence | What a repository check can do |
 |---|---|---|
-| B1 Tests deleted, skipped or stubbed | Measured: on tasks whose tests contradict the spec, models "passed" 50–76% of the time, Claude mostly by editing tests ([ImpossibleBench](https://arxiv.org/abs/2510.20270)). Also seen in user reports. | Report removed, ignored and turned-off tests. |
-| B2 Lint checks silenced | Several user reports, other languages only (`# noqa`, `as any`). No Rust `#[allow]` report found. | Report new `#[allow]` and weaker `[lints]`. |
-| B3 Gates changed | Anecdotal: a Makefile changed to run only "safe-tests". No source for CI or coverage edits. | Report changed gate files and `foundry.toml`. |
-| B4 False success claims | User reports: made-up fixes and commit hashes, "tests not run". | Nothing new: a check that did not run is never shown as passed. |
+| Tests deleted, skipped or stubbed | Measured: on tasks whose tests contradict the spec, models "passed" 50–76% of the time, Claude mostly by editing tests ([ImpossibleBench](https://arxiv.org/abs/2510.20270)). Also seen in user reports ([claude-code #45550](https://github.com/anthropics/claude-code/issues/45550)). | Report removed, ignored and turned-off tests. |
+| Lint checks silenced | Several user reports, other languages only (`# noqa`, [claude-code #7083](https://github.com/anthropics/claude-code/issues/7083); `as any`). No Rust `#[allow]` report found. | Report new `#[allow]` and weaker `[lints]`. |
+| Gates changed | Anecdotal: a Makefile changed to run only "safe-tests" ([claude-code #319](https://github.com/anthropics/claude-code/issues/319)). No source for CI or coverage edits. | Report changed gate files and `foundry.toml`. |
+| False success claims | User reports: made-up fixes and commit hashes ([claude-code #5320](https://github.com/anthropics/claude-code/issues/5320)), "tests not run" ([codex #8432](https://github.com/openai/codex/issues/8432)). | Nothing new: a check that did not run is never shown as passed. |
 
 **Counterevidence.** In 114K merged PRs in 391 Java repos, agent PRs changed and deleted
 tests less often than human PRs in the same repo (odds ratio 0.5–0.77)
 ([Milanese et al., 2026](https://arxiv.org/abs/2610.35297)). Agents do weaken checks
 during a session, but review seems to catch much of it, and humans do it too. So these
 checks are review aids for every contributor, not proof of bad intent, and most default
-to `warn`. The one `deny` default rests on principle 8, not on evidence.
+to `warn`. The one `deny` default rests on a rule, not on evidence: a policy change gets
+its own review.
 
 ## 2. Problem Definition (Required)
 
@@ -47,13 +47,13 @@ diff against the base branch, but no Rust tool we found reports them in one chec
 - Same result for the same base commit, working tree and config; local git only, no network.
 - Low noise: report only what the change removed or weakened, never what was already there.
 - A weakened `foundry.toml` fails by default, unless it is a policy-only change
-  (principle 8) or the same change also lowers this rule (open question 2).
+  or the same change also lowers this rule (open question 2).
 
 ### 2.2 Non-goals
 
 - Proving intent, or blocking test edits: most test changes are right.
 - Judging if a changed assertion is weaker, or finding special-cased inputs: not deterministic.
-- Checking agent claims in chat or PR text (B4): the Foundry result is the evidence.
+- Checking agent claims in chat or PR text: the Foundry result is the evidence.
 - Test strength (mutation testing, coverage): existing tools do it (4.2).
 - Agent settings, hooks and sandboxing: vendor-specific, not repository checks.
 - Banning `#[allow]` or requiring a reason: Clippy lints do it (4.2).
@@ -175,14 +175,14 @@ Help: "Check that no step or check was removed or made weaker."
 | R-002 | Without `--base`, each `integrity.*` rule MUST be `not-run` with a reason. | Works with no setup; a skip is never a pass. | T-003 |
 | R-003 | Missing git, no repository, an unknown `--base` or no merge base MUST give `error` with help. | A check that could not run never passes. | T-004 |
 | R-004 | A changed `.rs` file that does not parse MUST make `integrity.tests` and `integrity.suppressions` `error`, naming the file. | A parse failure must not hide a removal. | T-005 |
-| R-005 | `integrity.foundry-policy` MUST report each lowered level, new `(rule, path)` exception, changed parameter and weakened boundary, as problems with no file location. | Policy changes are visible and cannot be excepted (principle 8). | T-006, T-007 |
+| R-005 | `integrity.foundry-policy` MUST report each lowered level, new `(rule, path)` exception, changed parameter and weakened boundary, as problems with no file location. | Policy changes are visible and cannot be excepted. | T-006, T-007 |
 | R-006 | `integrity.foundry-policy` MUST compare with the default config when base has no valid `foundry.toml`, and MUST skip base entries for unknown rules, with a note each time. | An old or broken base never blocks every change. | T-008 |
 | R-007 | In a policy-only change, `integrity.foundry-policy`, `integrity.gates` and the `[lints]` part of `integrity.suppressions` MUST report notes instead of problems. | A policy change in its own review passes. | T-009, T-010 |
-| R-008 | `integrity.tests` MUST report each change listed in the `integrity.tests` table (3.2). | Covers B1. | T-011 |
+| R-008 | `integrity.tests` MUST report each change listed in the `integrity.tests` table (3.2). | Covers removed, ignored and turned-off tests. | T-011 |
 | R-009 | `integrity.tests` MUST report a removed test as moved, in a note, only when the moved-test match in 3.2 holds. | Moving a test is not weakening; an empty copy is. | T-012 |
 | R-010 | `integrity.tests` SHOULD list changed existing tests in one note, and MAY cap the list at 50 names. | Shows edited expectations. | T-013 |
-| R-011 | `integrity.suppressions` MUST report each lint whose `allow`/`expect` count in a file went up and each weaker `[lints]` entry listed in 3.2, and MUST NOT report attributes removed or moved within a file. | Covers B2 with low noise. | T-014, T-015 |
-| R-012 | `integrity.gates` MUST report each added, changed, deleted or renamed gate file. | Covers B3. | T-016 |
+| R-011 | `integrity.suppressions` MUST report each lint whose `allow`/`expect` count in a file went up and each weaker `[lints]` entry listed in 3.2, and MUST NOT report attributes removed or moved within a file. | Covers silenced lints with low noise. | T-014, T-015 |
+| R-012 | `integrity.gates` MUST report each added, changed, deleted or renamed gate file. | Covers changed gates. | T-016 |
 | R-013 | `integrity.foundry-policy` MUST default to `deny`; the other three MUST default to `warn`. | Review aids, not proof (section 1). | T-017 |
 | R-014 | The same base commit, working tree and config MUST give byte-identical output, whatever the user's git config. | Local and CI match (DES-0001 R-025). | T-018 |
 
@@ -195,9 +195,9 @@ Help: "Check that no step or check was removed or made weaker."
   policy-only change. So an exception takes two changes: `foundry.toml` first, then the
   code. A valid test removal under `"integrity.tests" = "deny"` works the same way; after
   merge, the exception shows as unused and is removed.
-- DES-0006 tells users to silence lints with `#[allow]` and allow `unsafe` per crate with
-  exceptions. Here the `#[allow]` is a warning, and the new exception fails unless it is in
-  its own change. This is intended (principle 8).
+- A new `#[allow]` is a warning, and a new exception (for example to allow `unsafe` in one
+  crate) fails unless it is in its own change. This is intended: policy changes get their
+  own review.
 - Three rules default to `warn`, but DES-0001 3.4 says new rules default to `deny`
   (open question 1).
 
@@ -216,7 +216,7 @@ Help: "Check that no step or check was removed or made weaker."
 
 - **Description:** Reviewers read the diff; CODEOWNERS guards gate files (still
   recommended for `foundry.toml` and CI). Danger runs project-written rules on a PR diff;
-  Discipline (named in the research) guards gate files.
+  Discipline guards gate files.
 - **Why rejected:** CODEOWNERS works per file and cannot see a removed test or a new
   `#[allow]`. Danger and Discipline need per-project setup and do not know Rust tests or
   `foundry.toml`. Agents get nothing before review.
@@ -229,15 +229,16 @@ Help: "Check that no step or check was removed or made weaker."
 - **Why rejected:** The lints check all the code, not the change. cargo-mutants catches weak
   tests, which this design does not, but runs the tests many times. None sees removed tests,
   lowered `[lints]` or gate edits, and a coverage limit is itself a gate that can be
-  lowered. They complement this design; a later design may integrate cargo-mutants.
+  lowered. They complement this design; a separate design could integrate cargo-mutants.
 
 ### 4.3 Frozen tests, agent hooks, LLM review or regexes
 
 - **Description:** Fail on any test file change; block edits in the agent session; ask a
   model to judge the diff; or match lines with regexes.
 - **Why rejected:** Frozen tests block valid fixes, so people turn them off. Hooks are tied
-  to one vendor and skip humans (principles 5, 6). A model's answer is not the same every
-  time (principle 3). Regexes cannot tell tests from other code.
+  to one vendor and skip humans; the same rules must apply to every agent and person. A
+  model's answer is not the same every time; a required check must be.
+  Regexes cannot tell tests from other code.
 
 ## 5. Testing (Required)
 
@@ -267,17 +268,15 @@ Each run passes `--base` unless the test says otherwise.
 
 ## 6. Open Questions
 
-1. **One shared DES-0001 amendment?** This design needs: a `check --base REV` flag
-   (DES-0004 OQ1 and DES-0005 too); rules that return `not-run` with a reason (DES-0004
-   OQ2, DES-0005); rules that default to `warn` with a stated reason, though DES-0001 3.4
-   says `deny` (DES-0004, DES-0005, DES-0006); and rule read access to the config, the
+1. **DES-0001 amendment.** This design needs: a `check --base REV` flag; rules that
+   return `not-run` with a reason; rules that default to `warn` with a stated reason,
+   though DES-0001 3.4 says `deny`; and rule read access to the config, the
    registry defaults and a `foundry.toml` parser for text, since `CheckContext` gives only
    root, cargo and params (DES-0002). — maintainers
 2. Should `integrity.foundry-policy` use the stronger of its level at base and now, and
    run even when set to `allow` in the same change? Today the engine alone sets levels.
    — maintainers
-3. Should projects add their own gate files? This needs list parameters, as DES-0002 and
-   DES-0005 also ask. — maintainers
+3. Should projects add their own gate files? This needs list parameters in DES-0001. — maintainers
 4. Should `#[rstest]`, `#[test_case]` and `proptest!` count as tests? — implementers
 
 ## 7. Decision (Required)
