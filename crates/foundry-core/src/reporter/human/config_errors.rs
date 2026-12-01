@@ -10,6 +10,22 @@ pub fn write_config_errors(
     out: &mut impl Write,
 ) -> io::Result<()> {
     let paint = Paint(color);
+    write_errors(errors, paint, out)?;
+    writeln!(out)?;
+    writeln!(
+        out,
+        "Result: {}. {}.",
+        paint.red("CONFIG ERROR"),
+        count(errors.len(), "error", "errors")
+    )
+}
+
+/// Writes each error with its file, position, key and help.
+pub(super) fn write_errors(
+    errors: &[ConfigError],
+    paint: Paint,
+    out: &mut impl Write,
+) -> io::Result<()> {
     for error in errors {
         write_text(
             out,
@@ -32,11 +48,5 @@ pub fn write_config_errors(
             write_text(out, "  help: ", "    ", help)?;
         }
     }
-    writeln!(out)?;
-    writeln!(
-        out,
-        "Result: {}. {}.",
-        paint.red("CONFIG ERROR"),
-        count(errors.len(), "error", "errors")
-    )
+    Ok(())
 }

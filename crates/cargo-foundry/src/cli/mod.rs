@@ -29,13 +29,15 @@ pub struct Foundry {
     pub command: Command,
 }
 
-/// Subcommands of `cargo foundry` (DES-0001 R-001).
+/// Subcommands of `cargo foundry` (DES-0001 R-001, DES-0002 R-001).
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Run every enabled rule and report the results.
     Check(CheckArgs),
     /// Explain a rule: purpose, default level, parameters, fixes and an example.
     Explain(ExplainArgs),
+    /// Report every change that makes `foundry.toml` weaker than on the base branch.
+    PolicyDiff(PolicyDiffArgs),
 }
 
 /// Arguments of `cargo foundry check`.
@@ -60,7 +62,22 @@ pub struct ExplainArgs {
     pub format: Format,
 }
 
-/// Output format of `cargo foundry check` and `cargo foundry explain`.
+/// Arguments of `cargo foundry policy-diff` (DES-0002 R-001).
+#[derive(Debug, Args)]
+pub struct PolicyDiffArgs {
+    /// The base branch or commit, for example `origin/main`. The comparison uses the
+    /// merge base of REV and `HEAD`.
+    #[arg(long, value_name = "REV")]
+    pub base: String,
+    /// Output format of the report.
+    #[arg(long, value_enum, default_value_t = Format::Human)]
+    pub format: Format,
+    /// Path to a `Cargo.toml` inside the workspace to compare.
+    #[arg(long, value_name = "PATH")]
+    pub manifest_path: Option<PathBuf>,
+}
+
+/// Output format of the `cargo foundry` subcommands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Format {
     /// Text meant for people.

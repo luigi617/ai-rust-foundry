@@ -110,6 +110,11 @@ impl Validator<'_, '_> {
         );
     }
 
+    /// The 1-based line of a byte offset, when known.
+    pub(super) fn line(&self, pos: Option<usize>) -> Option<u32> {
+        pos.map(|pos| line_column(self.source, pos).0)
+    }
+
     pub(super) fn error(
         &mut self,
         pos: Option<usize>,
@@ -117,15 +122,39 @@ impl Validator<'_, '_> {
         message: impl Into<String>,
         help: Option<String>,
     ) {
+        let error = self.config_error(pos, key, message.into(), help);
+        self.errors.push(error);
+    }
+
+    /// Reports an entry that names something this Foundry does not know. It is an error
+    /// for the current file, but a base file skips the entry (DES-0002 R-010).
+    pub(super) fn unknown(
+        &mut self,
+        pos: Option<usize>,
+        key: &KeyPath,
+        message: String,
+        help: String,
+    ) {
+        let error = self.config_error(pos, Some(key), message, Some(help));
+        self.unknown.push(error);
+    }
+
+    fn config_error(
+        &self,
+        pos: Option<usize>,
+        key: Option<&KeyPath>,
+        message: String,
+        help: Option<String>,
+    ) -> ConfigError {
         let (line, column) = pos.map(|pos| line_column(self.source, pos)).unzip();
-        self.errors.push(ConfigError {
+        ConfigError {
             file: Some(CONFIG_FILE.to_owned()),
             line,
             column,
             key: key.map(ToString::to_string),
-            message: message.into(),
+            message,
             help,
-        });
+        }
     }
 }
 

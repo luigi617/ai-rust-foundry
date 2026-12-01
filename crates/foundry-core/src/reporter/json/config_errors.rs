@@ -26,7 +26,7 @@ struct JsonConfigErrors<'a> {
 
 #[derive(Serialize)]
 #[serde(rename_all = "kebab-case")]
-struct JsonConfigError<'a> {
+pub(super) struct JsonConfigError<'a> {
     file: Option<&'a str>,
     line: Option<u32>,
     column: Option<u32>,
@@ -36,7 +36,7 @@ struct JsonConfigError<'a> {
 }
 
 impl<'a> JsonConfigError<'a> {
-    fn new(error: &'a ConfigError) -> Self {
+    pub(super) fn new(error: &'a ConfigError) -> Self {
         Self {
             file: error.file.as_deref(),
             line: error.line,

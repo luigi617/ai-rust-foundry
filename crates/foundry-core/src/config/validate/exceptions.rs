@@ -69,6 +69,7 @@ impl Validator<'_, '_> {
                     path,
                     reason,
                     matcher,
+                    line: self.line(pos),
                 });
             }
         }
@@ -92,11 +93,6 @@ impl Validator<'_, '_> {
             ),
             None => known,
         };
-        self.error(
-            pos,
-            Some(path),
-            format!("unknown rule ID `{id}`"),
-            Some(help),
-        );
+        self.unknown(pos, path, format!("unknown rule ID `{id}`"), help);
     }
 }

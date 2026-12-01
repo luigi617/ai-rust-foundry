@@ -3,6 +3,7 @@ mod exception;
 mod tree;
 mod validate;
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
 use std::io;
@@ -25,6 +26,16 @@ pub struct Config<'r> {
     registry: &'r Registry,
     rules: Vec<RuleConfig>,
     exceptions: Vec<Exception>,
+    lines: Lines,
+}
+
+/// Where the listed levels and parameters are written in the file (DES-0002 R-007).
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Lines {
+    /// The 1-based line of each listed rule's level value.
+    pub(crate) levels: BTreeMap<RuleId, u32>,
+    /// The 1-based line of each listed parameter value.
+    pub(crate) params: BTreeMap<(RuleId, &'static str), u32>,
 }
 
 /// The resolved configuration of one rule.
@@ -42,11 +53,12 @@ pub(crate) struct RuleConfig {
 impl<'r> Config<'r> {
     /// The default config: every rule at its default level, with default parameters,
     /// and no exceptions (DES-0001 R-005).
-    fn default_for(registry: &'r Registry) -> Self {
+    pub(crate) fn default_for(registry: &'r Registry) -> Self {
         Self {
             registry,
             rules: registry.rules().map(default_rule_config).collect(),
             exceptions: Vec::new(),
+            lines: Lines::default(),
         }
     }
 
@@ -78,8 +90,17 @@ impl<'r> Config<'r> {
         validate::validate(source, registry)
     }
 
+    /// Validates the text of a base `foundry.toml`, skipping entries that name an
+    /// unknown rule or parameter, and returns the error for each skipped entry
+    /// (DES-0002 R-010). Errors with the other config errors when there are any.
+    pub(crate) fn parse_known_rules(
+        source: &str,
+        registry: &'r Registry,
+    ) -> Result<(Self, Vec<ConfigError>), Vec<ConfigError>> {
+        validate::validate_known_rules(source, registry)
+    }
+
     /// Every rule with its resolved level and parameters, in rule-ID order.
-    #[cfg(test)]
     pub(crate) fn rules(&self) -> &[RuleConfig] {
         &self.rules
     }
@@ -93,6 +114,16 @@ impl<'r> Config<'r> {
     /// The exceptions, in file order. An exception's index is its position here.
     pub(crate) fn exceptions(&self) -> &[Exception] {
         &self.exceptions
+    }
+
+    /// The rules the config was resolved against.
+    pub(crate) fn registry(&self) -> &'r Registry {
+        self.registry
+    }
+
+    /// Where the listed levels and parameters are written.
+    pub(crate) fn lines(&self) -> &Lines {
+        &self.lines
     }
 
     /// Every rule with its resolved configuration, in rule-ID order.

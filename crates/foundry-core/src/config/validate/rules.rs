@@ -10,11 +10,12 @@ use crate::rule::{Level, Param, ParamType, ParamValue, Rule, RuleId};
 const LEVELS_HELP: &str = r#"use one of "allow", "warn" or "deny""#;
 
 /// The valid parts of one `[rules]` entry: its level, when valid, and the parameters
-/// given with a value of the right type.
+/// given with a value of the right type, each with the line of its value.
 #[derive(Default)]
 pub(super) struct Listed {
     level: Option<Level>,
-    params: Vec<(&'static str, ParamValue)>,
+    pub(super) level_line: Option<u32>,
+    pub(super) params: Vec<(&'static str, ParamValue, Option<u32>)>,
 }
 
 impl Validator<'_, '_> {
@@ -47,7 +48,10 @@ impl Validator<'_, '_> {
     fn rule_entry(&mut self, rule: &dyn Rule, node: &Node, path: &KeyPath) -> Listed {
         let mut listed = Listed::default();
         match &node.kind {
-            Kind::String(text) => listed.level = self.level(text, node.pos, path),
+            Kind::String(text) => {
+                listed.level = self.level(text, node.pos, path);
+                listed.level_line = self.line(node.pos);
+            }
             Kind::Table(fields) => {
                 let mut has_level = false;
                 for field in fields {
@@ -55,9 +59,11 @@ impl Validator<'_, '_> {
                     if field.key == "level" {
                         has_level = true;
                         listed.level = self.level_field(&field.value, &field_path);
+                        listed.level_line = self.line(field.value.pos);
                     } else if let Some(param) = rule.params().iter().find(|p| p.name == field.key) {
                         if let Some(value) = self.param_value(param, &field.value, &field_path) {
-                            listed.params.push((param.name, value));
+                            let line = self.line(field.value.pos);
+                            listed.params.push((param.name, value, line));
                         }
                     } else {
                         self.unknown_param(rule, field, &field_path);
@@ -134,11 +140,11 @@ impl Validator<'_, '_> {
             let names: Vec<&str> = rule.params().iter().map(|p| p.name).collect();
             format!("parameters of rule `{}`: {}", rule.id(), names.join(", "))
         };
-        self.error(
+        self.unknown(
             field.key_pos,
-            Some(path),
+            path,
             format!("unknown parameter `{}` for rule `{}`", field.key, rule.id()),
-            Some(help),
+            help,
         );
     }
 }
@@ -149,7 +155,7 @@ pub(super) fn resolve(rule: &dyn Rule, listed: &BTreeMap<RuleId, Listed>) -> Rul
     let mut config = default_rule_config(rule);
     if let Some(entry) = listed.get(&rule.id()) {
         config.level = entry.level.unwrap_or(config.level);
-        for (name, value) in &entry.params {
+        for (name, value, _) in &entry.params {
             config.params.set(name, value.clone());
         }
     }

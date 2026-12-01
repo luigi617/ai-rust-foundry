@@ -10,6 +10,8 @@ pub(crate) struct Exception {
     pub(super) path: String,
     pub(super) reason: String,
     pub(super) matcher: GlobMatcher,
+    /// The 1-based line where the exception starts, when known (DES-0002 R-007).
+    pub(super) line: Option<u32>,
 }
 
 impl Exception {
@@ -26,6 +28,11 @@ impl Exception {
     /// Why the exception exists; never empty or only whitespace.
     pub(crate) fn reason(&self) -> &str {
         &self.reason
+    }
+
+    /// The 1-based line where the exception starts in its file, when known.
+    pub(crate) fn line(&self) -> Option<u32> {
+        self.line
     }
 
     /// Whether the glob matches a whole root-relative path with `/` separators.
