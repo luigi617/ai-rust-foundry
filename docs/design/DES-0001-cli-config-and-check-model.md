@@ -2,7 +2,6 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
 | Author(s) | AI-Rust-Foundry maintainers |
 | Created | 2026-11-30 |
 | Supersedes | — |
@@ -353,11 +352,3 @@ pass, report a problem (with or without a file), fail to run, crash, or add a no
 | T-021 | JSON fields fixed | Compare all field names and statuses with a checked-in list. | Match. | R-024 |
 | T-022 | Same output | Repeat runs, another path, JSON and piped human, with and without `NO_COLOR`. | Byte-identical apart from `output`; no color. | R-025, R-026 |
 | T-023 | Explain hint | Failing rule, human output. | Ends with `more: cargo foundry explain` and its ID. | R-027 |
-
-## 6. Decision (Required)
-
-- **Outcome:**
-- **Date:**
-- **Decided by:**
-- **Rationale:**
-- **Conditions / follow-ups:**
