@@ -1,6 +1,7 @@
 use std::error::Error;
 use std::fmt;
 
+use crate::comments;
 use crate::rule::{Rule, RuleId};
 
 /// The rules a run knows, in rule-ID order. [`Registry::builtin`] holds the shipped rules;
@@ -11,9 +12,12 @@ pub struct Registry {
 }
 
 impl Registry {
-    /// The rules built into this release of Foundry. DES-0001 defines none.
+    /// The rules built into this release of Foundry: the comment rules of DES-0003.
+    /// Their IDs and parameters are checked by the registry tests, not at run time.
     pub fn builtin() -> Self {
-        Self::default()
+        let mut rules = comments::rules();
+        rules.sort_by_key(|rule| rule.id());
+        Self { rules }
     }
 
     /// A registry of the given rules, sorted by ID. Errors on a bad or duplicate rule ID,

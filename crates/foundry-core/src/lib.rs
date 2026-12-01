@@ -1,3 +1,4 @@
+mod comments;
 pub mod config;
 mod engine;
 mod policy;

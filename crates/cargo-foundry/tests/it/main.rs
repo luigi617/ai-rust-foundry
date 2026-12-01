@@ -1,5 +1,6 @@
 mod check;
 mod cli;
+mod comments;
 mod config_errors;
 mod exceptions;
 mod explain;
