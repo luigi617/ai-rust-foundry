@@ -12,35 +12,34 @@
 
 ## 1. Background / Context (Required)
 
-The [charter](../../charter.md) names "layers start to depend on each other" as the first
-way code gets worse under AI-assisted change (goal G1). In Rust, the strongest
-architecture tool is the crate boundary (principle 2): if `my-domain` does not list
-`my-infra` in its `Cargo.toml`, the compiler stops it from using `my-infra`. One added line
-removes that protection, and in a large diff a reviewer can miss it. This design adds a
+Under AI-assisted change, layers start to depend on each other. In Rust, the strongest
+architecture tool is the crate boundary: if `my-domain` does not list `my-infra` in its
+`Cargo.toml`, the compiler stops it from using `my-infra`. One added line removes that
+protection, and in a large diff a reviewer can miss it. This design adds a
 [DES-0001](../accepted/DES-0001-cli-config-and-check-model.md) rule, `arch.crate-deps`.
 
-The [research](../../research/ai-repo-problems.md) groups four problems under "the
-codebase gets structurally worse" (Group A):
+Reports on AI-written code name four ways the structure gets worse:
 
-| # | Problem | Evidence (strength) | Covered by |
-|---|---|---|---|
-| A1 | Architecture and convention drift | Repeated, qualitative (weak) | Crate dependencies: here. Module `use` paths: need the compiler. |
-| A2 | Duplication instead of reuse | Measured by vendors; correlation only (weak) | Non-goal: clone detection is noisy |
-| A3 | Complexity and warnings rise and stay | Measured (CMU, NYU, SWE-CI) | Non-goal: Clippy has the lints; a general Clippy gate is a later design (DES-0006 leaves it out) |
-| A4 | Unrelated edits | Repeated (weak) | Non-goal: a check cannot know the task (DES-0005 reports large diffs) |
+| Problem | Evidence (strength) | Covered by |
+|---|---|---|
+| Architecture and convention drift ([Bitar](https://atmoio.substack.com/p/after-two-years-of-vibecoding-im), [Skinner](https://www.jesseskinner.com/blog/rockstar-developers/)) | Repeated, qualitative (weak) | Crate dependencies: here. Module `use` paths: need the compiler. |
+| Duplication instead of reuse ([GitClear](https://www.gitclear.com/ai_assistant_code_quality_2025_research)) | Measured by a vendor; correlation only (weak) | Non-goal: clone detection is noisy |
+| Complexity and warnings rise and stay ([CMU](https://arxiv.org/abs/2511.04427), [NYU](https://arxiv.org/abs/2606.21804), [SWE-CI](https://arxiv.org/abs/2603.03823)) | Measured | Non-goal: Clippy has the lints |
+| Unrelated edits ([claude-code #1638](https://github.com/anthropics/claude-code/issues/1638)) | Repeated (weak) | Non-goal: a check cannot know the task |
 
-The evidence is weak: A1 is repeated only in general terms, and the research found **no
-primary source** showing agents adding forbidden `Cargo.toml` dependencies. We choose crate
-dependencies anyway: the only part of Group A that is cheap, exact and the same on every
-machine. Once a dependency is blocked, the compiler blocks its use. Section 8 asks for proof.
+The evidence is weak: drift is reported only in general terms, and we found **no primary
+source** showing agents adding forbidden `Cargo.toml` dependencies. We choose crate
+dependencies anyway: the only part that is cheap, exact and the same on every machine.
+Once a dependency is blocked, the compiler blocks its use. Section 8 asks for proof.
 
 ## 2. Problem Definition (Required)
 
 A layered workspace (domain, infrastructure, API) has no checked record of which crate may
 depend on which. The layering lives in people's heads or in `AGENTS.md`, which agents do
-not always follow (research D1). An agent editing `my-domain` can add `my-infra` and the
-code compiles and the tests pass. Each new dependency is small; together they remove the
-layers. This affects maintainers of multi-crate workspaces that let agents change code.
+not always follow ([claude-code #2544](https://github.com/anthropics/claude-code/issues/2544)).
+An agent editing `my-domain` can add `my-infra` and the code compiles and the tests pass.
+Each new dependency is small; together they remove the layers. This affects
+maintainers of multi-crate workspaces that let agents change code.
 
 ### 2.1 Goals (Required)
 
@@ -52,9 +51,9 @@ layers. This affects maintainers of multi-crate workspaces that let agents chang
 ### 2.2 Non-goals
 
 - Indirect dependencies (`a -> b -> c`): need the resolved graph; see Section 7.
-- Module boundaries inside a crate: need the compiler; use crates and `pub(crate)` (principle 2).
-- A2 to A4: see the Section 1 table.
-- Bans on third-party crates for the whole workspace: DES-0004 `deps.deny` (cargo-deny).
+- Module boundaries inside a crate: need the compiler; use crates and `pub(crate)`.
+- Duplication, complexity and unrelated edits: see Section 1.
+- Bans on third-party crates for the whole workspace: use cargo-deny `bans`.
 
 ## 3. Solution (Required)
 
@@ -91,7 +90,7 @@ declared dependencies. Levels, exceptions, statuses and reports work as in DES-0
   more characters; the whole name must match; ASCII case is ignored; `-` matches `_`. So
   `my-api-*` matches `my-api-http` and `My_Api_Grpc`, not `my-api` or `other-my-api-x`.
 - `must-not-use` may name external crates for one layer (`sqlx` above). Workspace-wide bans
-  belong in DES-0004 `deps.deny`; a crate banned in both gives two problems.
+  belong in cargo-deny.
 
 #### What is checked
 
@@ -117,7 +116,7 @@ two sections gives two problems: both lines must go.
 | `help` | `` Remove `infra` from [dependencies], or move the code that needs `my-infra` to a crate boundary #0 allows. Changing a boundary is a policy change and needs its own review. `` |
 
 A **stale boundary** (`from` matches no member) gives a problem with no file, so no
-exception hides it (as in DES-0003): `` foundry.toml:14: boundary #2 (from "my-api-*")
+exception hides it: `` foundry.toml:14: boundary #2 (from "my-api-*")
 matches no workspace crate. `` A `must-not-use` pattern that matches no dependency is not a
 problem (external crates are banned early); one note lists patterns that match no crate.
 
@@ -165,7 +164,7 @@ Problems are sorted by member name, real dependency name, kind (normal, build, d
 
 | Risk | Mitigation |
 |---|---|
-| An agent removes or weakens a boundary, or adds an exception. | Principle 8 (rule changes get their own review); exceptions are always shown. Not caught by a check until DES-0003 reports boundary changes (Section 8). |
+| An agent removes or weakens a boundary, or adds an exception. | Review `foundry.toml` changes apart from normal work; exceptions are always shown. Not caught by this rule; a separate design could report boundary changes. |
 | Indirect or re-export bypass: `my-domain -> util -> my-infra`. | Not caught. Ban `util` too. `explain` lists this limit. |
 | Code copied, `include!`d or pulled in with `#[path = "../../my-infra/src/x.rs"] mod x;`. | Not caught. `explain` lists this limit. |
 | One exception covers a whole `Cargo.toml`. | Use exact paths, not globs, and name the allowed dependency in the reason. Narrower exceptions: Section 7. |
@@ -178,13 +177,13 @@ Problems are sorted by member name, real dependency name, kind (normal, build, d
 ### 4.1 Do nothing: write the layering in `AGENTS.md`
 
 - **Description:** Rely on instructions and review.
-- **Why rejected:** Agents ignore or lose instruction files (research D1); review misses one line.
+- **Why rejected:** Agents ignore or lose instruction files ([claude-code #2544](https://github.com/anthropics/claude-code/issues/2544), [codex #13386](https://github.com/openai/codex/issues/13386)); review misses one line.
 
 ### 4.2 Use an existing tool: cargo-deny `bans`
 
 - **Description:** Ban `my-infra` except as a direct dependency of listed crates
-  (`wrappers`), with a reason. DES-0004 already runs cargo-deny (`deps.deny`).
-- **Pros:** Mature; no new install with DES-0004. It says who may use a crate, so a new
+  (`wrappers`), with a reason.
+- **Pros:** Mature; many projects already run it. It says who may use a crate, so a new
   user from any crate is caught.
 - **Cons:** One entry per banned crate, not per layer. No patterns, so each new crate needs
   an edit. Reads the resolved graph, so needs a lock file.
@@ -228,15 +227,13 @@ Tests run the built binary on temporary workspaces, with a fake `cargo` in `$CAR
 
 - **DES-0001 change.** Add `[[boundaries]]` and its config errors in schema version 1? We
   propose yes: it only adds a key, and an older Foundry rejects the file rather than ignore
-  it. One amendment should also cover the list parameters and config access that DES-0003
-  and DES-0005 ask for. — maintainers
-- **Exception scope.** Should exceptions match a dependency name, not just a file?
-  DES-0004 `deps.new-crate` has the same problem with `Cargo.lock`; decide once. — maintainers
+  it. — maintainers
+- **Exception scope.** Should exceptions match a dependency name, not just a file? — maintainers
 - **Indirect dependencies and re-exports.** Is a resolved-graph mode worth its cost? — maintainers
 - **Allow lists or layers.** Support allow lists or ordered layers later (`layers =
   [["app"], ["api-*"], ["domain"]]`)? Ban lists come first: they can name crates not yet
   added. — maintainers
-- **Evidence.** Find agent PRs that added cross-layer dependencies (research, Observation 2). — maintainers
+- **Evidence.** Find agent PRs that added cross-layer dependencies. — maintainers
 
 ## 8. Decision (Required)
 
@@ -244,9 +241,7 @@ Tests run the built binary on temporary workspaces, with a fake `cargo` in `$CAR
 - **Date:**
 - **Decided by:**
 - **Rationale:**
-- **Conditions / follow-ups:** DES-0003 `integrity.foundry-policy` must also report a
-  removed boundary or `must-not-use` pattern, a changed `from` and `include-dev` turned on,
-  and use `arch.crate-deps` in its examples. Before building, try cargo-deny `bans` on the
-  test workspaces and record what it cannot express. After release (charter G6): planted
+- **Conditions / follow-ups:** Before building, try cargo-deny `bans` on the test
+  workspaces and record what it cannot express. After release: planted
   cross-layer dependencies caught in five sample workspaces, and real agent PRs found that
   the rule would have flagged.
