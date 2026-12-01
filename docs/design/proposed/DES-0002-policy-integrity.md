@@ -26,8 +26,6 @@ Agents weaken the check that blocks them:
 | An agent added `# noqa` although the project's instructions banned it ([claude-code #7083](https://github.com/anthropics/claude-code/issues/7083)). | One report |
 | In 114K merged Java PRs, agent PRs changed and deleted tests less often than human PRs ([Milanese et al., 2026](https://arxiv.org/abs/2610.35297)). | Counterevidence: review catches much of it |
 
-No source covers `foundry.toml`, since Foundry is new. The pattern is the same: an agent
-can lower a level as easily as it can delete a test.
 
 ## 2. Problem Definition (Required)
 
