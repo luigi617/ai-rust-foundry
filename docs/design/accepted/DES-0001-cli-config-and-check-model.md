@@ -361,4 +361,4 @@ pass, report a problem (with or without a file), fail to run, crash, or add a no
 - **Decided by:** luigi liu
 - **Rationale:** Defines the base every rule needs: one optional config file, one trusted
   `check` result, visible exceptions, and human and JSON output.
-- **Conditions / follow-ups:** Update the implementation to match this design.
+- **Conditions / follow-ups:**
