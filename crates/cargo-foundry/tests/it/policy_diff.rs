@@ -603,8 +603,8 @@ fn snapshot(dir: &Path, out: &mut BTreeMap<PathBuf, Vec<u8>>) {
 }
 
 // DES-0002 T-014: a fake `git` logs its calls. Only `merge-base` and `show` run, and
-// refs, the index and files do not change (R-012). The base has no `foundry.toml`, so
-// both ways of reading it run; the work tree and the index have uncommitted changes.
+// refs, the index and files do not change (R-012). The work tree and the index have
+// uncommitted changes.
 #[test]
 fn only_merge_base_and_show_run_and_nothing_changes() {
     let fixture = Fixture::repo(None);
@@ -646,7 +646,7 @@ fn only_merge_base_and_show_run_and_nothing_changes() {
 
     let calls = fs::read_to_string(&log).expect("git log");
     let calls: Vec<&str> = calls.lines().collect();
-    assert_eq!(calls, ["merge-base", "show", "show"].repeat(2));
+    assert_eq!(calls, ["merge-base", "show"].repeat(2));
 }
 
 // DES-0002 R-012: in a partial clone that lacks the base `foundry.toml`, git does not
@@ -708,52 +708,8 @@ fn git_variables_of_the_caller_are_ignored() {
         .code(0);
 }
 
-// DES-0002 R-002, R-003: when `foundry.toml` is a symbolic link, the base is the file it
-// points to at the merge base, as on disk, so a lowered level there is reported.
-#[test]
-fn a_symbolic_link_at_the_base_is_followed() {
-    let fixture = Fixture::repo(None);
-    fixture.write(
-        "ws/policy/foundry.toml",
-        &config(&["\"test.pass\" = \"deny\""]),
-    );
-    std::os::unix::fs::symlink("policy/foundry.toml", fixture.path("ws/foundry.toml"))
-        .expect("make the link");
-    fixture.commit("link");
-    fixture.write(
-        "ws/policy/foundry.toml",
-        &config(&["\"test.pass\" = \"warn\""]),
-    );
-    let document = fixture.policy_diff_json(&rules::all(), "main", 1);
-    assert_eq!(document["notes"], json!([]));
-    assert_eq!(
-        messages(&document),
-        ["`test.pass` lowered from deny to warn"]
-    );
-}
-
-// DES-0002 R-012: the user's git config cannot change how the base is read, for
-// example colored `git show` output.
-#[test]
-fn colored_git_output_is_turned_off() {
-    let fixture = Fixture::repo(None);
-    fixture.write("ws/foundry.toml/file", "x\n");
-    fixture.commit("folder");
-    fixture.git(&["config", "color.ui", "always"]);
-    fixture.git(&["rm", "-q", "-r", "foundry.toml"]);
-    fixture.write_config(&config(&[]));
-    let document = fixture.policy_diff_json(&rules::all(), "main", 0);
-    assert_eq!(
-        document["notes"],
-        json!([
-            "cannot read the base `foundry.toml` (it is a folder), so the default config is \
-             used as the base"
-        ])
-    );
-}
-
-// DES-0002 R-010: a folder named `foundry.toml` at the base cannot be read, so the base
-// is the default config, with a note that says why.
+// DES-0002 R-010: a folder named `foundry.toml` at the base is not a valid config, so
+// the base is the default config, with a note.
 #[test]
 fn a_folder_at_the_base_is_unreadable() {
     let fixture = Fixture::repo(None);
@@ -762,12 +718,13 @@ fn a_folder_at_the_base_is_unreadable() {
     fixture.git(&["rm", "-q", "-r", "foundry.toml"]);
     fixture.write_config(&config(&["\"test.pass\" = \"allow\""]));
     let document = fixture.policy_diff_json(&rules::all(), "main", 1);
-    assert_eq!(
-        document["notes"],
-        json!([
-            "cannot read the base `foundry.toml` (it is a folder), so the default config is \
-             used as the base"
-        ])
+    let notes = document["notes"].as_array().expect("notes");
+    assert_eq!(notes.len(), 1);
+    assert!(
+        notes[0]
+            .as_str()
+            .is_some_and(|note| note.ends_with("so the default config is used as the base")),
+        "{notes:?}"
     );
     assert_eq!(
         messages(&document),

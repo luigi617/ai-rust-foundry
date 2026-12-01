@@ -4,7 +4,7 @@ use super::{config_error, parse, text};
 use crate::reporter::{human, json};
 use crate::rule::{Level, Param, ParamValue};
 use crate::test_support::{Fake, fake, registry};
-use crate::{BaseFile, PolicyDiff, config::Config};
+use crate::{PolicyDiff, config::Config};
 
 const BASE: &str = "schema-version = 1\n\n[rules]\n\"example.no-todo\" = \"deny\"\n\n\
                     \"example.max-size\" = { level = \"warn\", limit = 500 }\n\
@@ -35,7 +35,7 @@ fn design_diff(current: &str) -> PolicyDiff {
         },
     ]);
     let config = Config::parse(current, &registry).expect("valid");
-    PolicyDiff::compare(&config, &BaseFile::Contents(BASE.as_bytes().to_vec()))
+    PolicyDiff::compare(&config, Some(BASE.as_bytes()))
 }
 
 // DES-0002 section 3.1: the human output of the overview, with a base line and a note.

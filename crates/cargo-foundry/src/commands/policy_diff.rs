@@ -53,7 +53,7 @@ fn compare(
         Err(errors) => return PolicyDiff::error(errors),
     };
     match git::base_file(&root, &args.base, stderr) {
-        Ok(base) => PolicyDiff::compare(&current, &base),
+        Ok(base) => PolicyDiff::compare(&current, base.as_deref()),
         Err(error) => PolicyDiff::error(vec![error]),
     }
 }

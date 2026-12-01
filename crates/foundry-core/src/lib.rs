@@ -9,7 +9,7 @@ mod rule;
 mod test_support;
 
 pub use engine::{CheckOptions, Workspace, check};
-pub use policy::{BaseFile, Change, ChangeKind, DiffStatus, PolicyDiff};
+pub use policy::{Change, ChangeKind, DiffStatus, PolicyDiff};
 pub use registry::{Registry, RegistryError};
 pub use report::{
     Diagnostic, Excepted, OverallStatus, Report, RuleResult, Status, Summary, UnusedException,

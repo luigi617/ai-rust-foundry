@@ -3,17 +3,6 @@ use std::collections::BTreeSet;
 use crate::config::{CONFIG_FILE, Config, ConfigError};
 use crate::rule::RuleId;
 
-/// `foundry.toml` at the merge base, as read from git (DES-0002 R-002).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum BaseFile {
-    /// The base has no `foundry.toml`, so it counts as the default config.
-    Missing,
-    /// The base has a `foundry.toml` that cannot be read, for the given reason.
-    Unreadable(String),
-    /// The bytes of `foundry.toml` at the base.
-    Contents(Vec<u8>),
-}
-
 /// The kind of a weaker change (DES-0002 section 3.2, "What counts as weaker").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChangeKind {
@@ -90,9 +79,10 @@ pub struct PolicyDiff {
 }
 
 impl PolicyDiff {
-    /// Compares a valid current config with the base file. The base is read with the
+    /// Compares a valid current config with the bytes of `foundry.toml` at the base, or
+    /// `None` when the base has no such file (DES-0002 R-002). The base is read with the
     /// rules of the current config.
-    pub fn compare(current: &Config<'_>, base: &BaseFile) -> Self {
+    pub fn compare(current: &Config<'_>, base: Option<&[u8]>) -> Self {
         let (base, notes) = base_config(base, current);
         Self {
             changes: changes(current, &base),
@@ -142,28 +132,19 @@ impl PolicyDiff {
 const DEFAULT_USED: &str = "the default config is used as the base";
 
 /// The base config and its notes. A missing file is the default config (DES-0002
-/// R-002). A file that cannot be read is the default config, and entries that name an
+/// R-002). A file that is not a valid config is the default config, and entries that name an
 /// unknown rule are skipped, each with a note (DES-0002 R-010). Unknown parameters of
 /// known rules are skipped the same way, so one parameter removed in an upgrade does
 /// not drop every other base entry.
-fn base_config<'r>(base: &BaseFile, current: &Config<'r>) -> (Config<'r>, Vec<String>) {
+fn base_config<'r>(base: Option<&[u8]>, current: &Config<'r>) -> (Config<'r>, Vec<String>) {
     let registry = current.registry();
     let default = || Config::default_for(registry);
-    let source = match base {
-        BaseFile::Missing => return (default(), Vec::new()),
-        BaseFile::Unreadable(reason) => {
-            let note =
-                format!("cannot read the base `{CONFIG_FILE}` ({reason}), so {DEFAULT_USED}");
-            return (default(), vec![note]);
-        }
-        BaseFile::Contents(bytes) => match std::str::from_utf8(bytes) {
-            Ok(source) => source,
-            Err(_) => {
-                let note =
-                    format!("the base `{CONFIG_FILE}` is not valid UTF-8, so {DEFAULT_USED}");
-                return (default(), vec![note]);
-            }
-        },
+    let Some(bytes) = base else {
+        return (default(), Vec::new());
+    };
+    let Ok(source) = std::str::from_utf8(bytes) else {
+        let note = format!("the base `{CONFIG_FILE}` is not valid UTF-8, so {DEFAULT_USED}");
+        return (default(), vec![note]);
     };
     match Config::parse_known_rules(source, registry) {
         Ok((config, skipped)) => {

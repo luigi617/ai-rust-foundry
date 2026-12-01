@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use super::{BaseFile, ChangeKind, DiffStatus, PolicyDiff};
+use super::{ChangeKind, DiffStatus, PolicyDiff};
 use crate::config::Config;
 use crate::registry::Registry;
 use crate::rule::{Level, Param, ParamValue};
@@ -31,13 +31,13 @@ fn parse<'r>(registry: &'r Registry, source: &str) -> Config<'r> {
     Config::parse(source, registry).unwrap_or_else(|errors| panic!("invalid: {errors:#?}"))
 }
 
-fn base(source: &str) -> BaseFile {
-    BaseFile::Contents(source.as_bytes().to_vec())
+fn base(source: &str) -> Option<&[u8]> {
+    Some(source.as_bytes())
 }
 
 fn diff(current: &str, base_source: &str) -> PolicyDiff {
     let registry = registry();
-    PolicyDiff::compare(&parse(&registry, current), &base(base_source))
+    PolicyDiff::compare(&parse(&registry, current), base(base_source))
 }
 
 /// Each change as `(kind, line, base, message)`.
@@ -61,7 +61,7 @@ fn a_missing_file_is_the_default_config() {
         "schema-version = 1\n\n[[exceptions]]\nrule = \"example.no-todo\"\n\
          path = \"crates/**\"\nreason = \"later\"\n",
     );
-    let diff = PolicyDiff::compare(&current, &BaseFile::Missing);
+    let diff = PolicyDiff::compare(&current, None);
     assert_eq!(
         changes(&diff),
         [(
@@ -76,7 +76,7 @@ fn a_missing_file_is_the_default_config() {
     let default = Config::default_for(&registry);
     let old = "schema-version = 1\n[rules]\n\"example.max-size\" = \"deny\"\n\
                \"example.off\" = \"warn\"\n";
-    let diff = PolicyDiff::compare(&default, &base(old));
+    let diff = PolicyDiff::compare(&default, base(old));
     assert_eq!(
         changes(&diff),
         [
@@ -285,11 +285,10 @@ fn an_unreadable_base_is_the_default_config_with_a_note() {
         base("schema-version = 1\n[rules\n"),
         base("schema-version = 2\n"),
         base("schema-version = 1\n[rules]\n\"example.no-todo\" = \"never\"\n"),
-        BaseFile::Contents(b"schema-version = 1\n\xff\n".to_vec()),
-        BaseFile::Unreadable("git cannot show it".to_owned()),
+        Some(b"schema-version = 1\n\xff\n".as_slice()),
     ];
     for file in cases {
-        let diff = PolicyDiff::compare(&current, &file);
+        let diff = PolicyDiff::compare(&current, file);
         assert_eq!(diff.notes().len(), 1, "{file:?}: {:?}", diff.notes());
         assert!(
             diff.notes()[0].ends_with("so the default config is used as the base"),
@@ -307,7 +306,7 @@ fn an_unreadable_base_is_the_default_config_with_a_note() {
             "{file:?}"
         );
     }
-    let diff = PolicyDiff::compare(&current, &base("schema-version = 1\n[rules\n"));
+    let diff = PolicyDiff::compare(&current, base("schema-version = 1\n[rules\n"));
     assert!(
         diff.notes()[0].starts_with(
             "the base `foundry.toml` is not valid for this version of Foundry on line 2 \
