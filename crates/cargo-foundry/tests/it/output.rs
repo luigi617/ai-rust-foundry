@@ -4,8 +4,8 @@ use cargo_foundry::Env;
 use predicates::prelude::*;
 use serde_json::Value;
 
-use crate::rules;
 use crate::support::{Fixture, Run, run, skipping};
+use crate::{policy_diff, rules};
 
 /// The field names of a JSON object, sorted.
 fn keys(value: &Value) -> Vec<&str> {
@@ -114,7 +114,10 @@ fn collect(kind: &str, value: &Value, path: &str, out: &mut BTreeSet<String>) {
                     format!("{path}.{key}")
                 };
                 out.insert(format!("{kind} field {path}"));
-                let fixed = matches!(key.as_str(), "status" | "level" | "default-level" | "type");
+                let fixed = matches!(
+                    key.as_str(),
+                    "status" | "level" | "default-level" | "type" | "kind"
+                );
                 if let (Some(text), true) = (value.as_str(), fixed) {
                     out.insert(format!("{kind} value {path} = {text}"));
                 }
@@ -131,7 +134,8 @@ fn collect(kind: &str, value: &Value, path: &str, out: &mut BTreeSet<String>) {
 }
 
 // DES-0001 T-021: every field name and status the command prints, over runs that
-// produce all of them, matches the checked-in list (R-024).
+// produce all of them, matches the checked-in list (R-024). This covers the
+// `policy-diff` document too (DES-0002 R-011).
 #[test]
 fn json_fields_match_the_checked_in_list() {
     let mut out = BTreeSet::new();
@@ -161,6 +165,10 @@ fn json_fields_match_the_checked_in_list() {
     }
     let unknown = fixture.run(&all, &["explain", "test.nope", "--format", "json"]);
     collect("config-error", &unknown.expect_code(2).json(), "", &mut out);
+
+    for document in policy_diff::json_documents() {
+        collect("policy-diff", &document, "", &mut out);
+    }
 
     let expected: Vec<&str> = include_str!("json-contract.txt")
         .lines()

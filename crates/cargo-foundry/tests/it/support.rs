@@ -1,6 +1,6 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use assert_cmd::Command;
 use cargo_foundry::Env;
@@ -105,6 +105,45 @@ impl Fixture {
             .json()
     }
 
+    /// A workspace in a new git repository on branch `main`, with `config` as
+    /// `foundry.toml` when given, and one commit of every file.
+    pub fn repo(config: Option<&str>) -> Self {
+        let fixture = Self::new();
+        if let Some(config) = config {
+            fixture.write("ws/foundry.toml", config);
+        }
+        fixture.git(&["init", "-q", "-b", "main"]);
+        fixture.commit("base");
+        fixture
+    }
+
+    /// Runs `git <args>` in the workspace root, expecting success, and returns stdout.
+    pub fn git(&self, args: &[&str]) -> String {
+        git_in(&self.root(), args)
+    }
+
+    /// Commits every file in the workspace.
+    pub fn commit(&self, message: &str) {
+        self.git(&["add", "-A"]);
+        self.git(&["commit", "-q", "--allow-empty", "-m", message]);
+    }
+
+    /// Writes `config` to `foundry.toml` in the workspace root.
+    pub fn write_config(&self, config: &str) {
+        self.write("ws/foundry.toml", config);
+    }
+
+    /// `cargo foundry policy-diff --base <base> --format json` in the workspace root,
+    /// expecting `code`.
+    pub fn policy_diff_json(&self, registry: &Registry, base: &str, code: u8) -> Value {
+        self.run(
+            registry,
+            &["policy-diff", "--base", base, "--format", "json"],
+        )
+        .expect_code(code)
+        .json()
+    }
+
     /// The built binary, run as `cargo-foundry foundry <args>` in the workspace root
     /// with `$CARGO` set to the fake `cargo`.
     pub fn binary(&self, args: &[&str]) -> Command {
@@ -119,6 +158,28 @@ pub fn binary(args: &[&str]) -> Command {
     let mut cmd = Command::cargo_bin("cargo-foundry").expect("binary is built");
     cmd.env_remove("NO_COLOR").arg("foundry").args(args);
     cmd
+}
+
+/// `git <args>` in `dir`, without the user's git config, expecting success; returns
+/// stdout.
+pub fn git_in(dir: &Path, args: &[&str]) -> String {
+    let output = std::process::Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_AUTHOR_NAME", "Test")
+        .env("GIT_AUTHOR_EMAIL", "test@example.com")
+        .env("GIT_COMMITTER_NAME", "Test")
+        .env("GIT_COMMITTER_EMAIL", "test@example.com")
+        .output()
+        .expect("run git");
+    assert!(
+        output.status.success(),
+        "git {args:?} failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).expect("UTF-8 git output")
 }
 
 /// Check options that skip the named rules.

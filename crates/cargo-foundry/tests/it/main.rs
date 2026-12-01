@@ -4,5 +4,6 @@ mod config_errors;
 mod exceptions;
 mod explain;
 mod output;
+mod policy_diff;
 mod rules;
 mod support;

@@ -1,8 +1,9 @@
-# The JSON output contract, output schema version 1 (DES-0001 R-024, T-021).
+# The JSON output contract, output schema version 1 (DES-0001 R-024, T-021; DES-0002
+# R-011).
 #
 # Every field path, and every value of a field with a fixed set of values, that the JSON
 # reporter can produce, by document: `report` (check), `config-error` (check, and
-# `explain` with an unknown rule ID) and `explain`.
+# `explain` with an unknown rule ID), `explain` and `policy-diff`.
 # `[]` marks the items of an array. Within schema version 1, fields may be added, but no
 # line here may be removed or changed.
 
@@ -33,6 +34,30 @@ explain value default-level = warn
 explain value parameters[].type = boolean
 explain value parameters[].type = integer
 explain value parameters[].type = string
+policy-diff field changes
+policy-diff field changes[].kind
+policy-diff field changes[].location
+policy-diff field changes[].location.base
+policy-diff field changes[].location.file
+policy-diff field changes[].location.line
+policy-diff field changes[].message
+policy-diff field changes[].rule
+policy-diff field errors
+policy-diff field errors[].column
+policy-diff field errors[].file
+policy-diff field errors[].help
+policy-diff field errors[].key
+policy-diff field errors[].line
+policy-diff field errors[].message
+policy-diff field notes
+policy-diff field schema-version
+policy-diff field status
+policy-diff value changes[].kind = exception-added
+policy-diff value changes[].kind = level-lowered
+policy-diff value changes[].kind = parameter-changed
+policy-diff value status = error
+policy-diff value status = passed
+policy-diff value status = weaker
 report field disabled
 report field results
 report field results[].diagnostics

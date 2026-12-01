@@ -126,6 +126,11 @@ impl Params {
         self.0.insert(name, value);
     }
 
+    /// Every parameter with its value, in name order.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (&'static str, &ParamValue)> {
+        self.0.iter().map(|(name, value)| (*name, value))
+    }
+
     /// The value of a parameter, or `None` when the rule does not declare it.
     pub fn get(&self, name: &str) -> Option<&ParamValue> {
         self.0.get(name)

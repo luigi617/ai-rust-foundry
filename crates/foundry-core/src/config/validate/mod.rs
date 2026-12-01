@@ -4,9 +4,9 @@ mod rules;
 
 use std::collections::BTreeMap;
 
-use super::Config;
 use super::error::{ConfigError, KeyPath, line_column};
 use super::tree::{self, Entry, Kind, Node};
+use super::{Config, Lines};
 use crate::registry::Registry;
 use fields::a;
 use rules::resolve;
@@ -18,6 +18,37 @@ pub(super) fn validate<'r>(
     source: &str,
     registry: &'r Registry,
 ) -> Result<Config<'r>, Vec<ConfigError>> {
+    let (config, mut errors, unknown) = run(source, registry)?;
+    if errors.is_empty() && unknown.is_empty() {
+        return Ok(config);
+    }
+    errors.extend(unknown);
+    sort(&mut errors);
+    Err(errors)
+}
+
+/// Validates `source` like [`validate`], but skips entries that name an unknown rule or
+/// an unknown parameter instead of failing (DES-0002 R-010). Returns the config with
+/// the error for each skipped entry, or the other errors when there are any.
+pub(super) fn validate_known_rules<'r>(
+    source: &str,
+    registry: &'r Registry,
+) -> Result<(Config<'r>, Vec<ConfigError>), Vec<ConfigError>> {
+    let (config, errors, mut unknown) = run(source, registry)?;
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    sort(&mut unknown);
+    Ok((config, unknown))
+}
+
+/// Validates `source` and returns the config, the errors for entries that name an
+/// unknown rule or parameter, and every other config error sorted by position. Errors
+/// with only a TOML syntax error.
+fn run<'r>(
+    source: &str,
+    registry: &'r Registry,
+) -> Result<(Config<'r>, Vec<ConfigError>, Vec<ConfigError>), Vec<ConfigError>> {
     let document = toml_edit::Document::parse(source).map_err(|err| {
         let (line, column) = err
             .span()
@@ -34,20 +65,25 @@ pub(super) fn validate<'r>(
         source,
         registry,
         errors: Vec::new(),
+        unknown: Vec::new(),
     };
     let config = validator.document(root.as_table().unwrap_or_default());
     let mut errors = validator.errors;
-    if errors.is_empty() {
-        return Ok(config);
-    }
+    sort(&mut errors);
+    Ok((config, errors, validator.unknown))
+}
+
+fn sort(errors: &mut [ConfigError]) {
     errors.sort_by_key(|error| (error.line.is_none(), error.line, error.column));
-    Err(errors)
 }
 
 struct Validator<'s, 'r> {
     source: &'s str,
     registry: &'r Registry,
     errors: Vec<ConfigError>,
+    /// The errors for entries that name an unknown rule or parameter. They are not in
+    /// `errors`, since a base file skips them (DES-0002 R-010).
+    unknown: Vec<ConfigError>,
 }
 
 impl<'r> Validator<'_, 'r> {
@@ -76,6 +112,17 @@ impl<'r> Validator<'_, 'r> {
                 Some("add `schema-version = 1` at the top of the file".to_owned()),
             );
         }
+        let mut lines = Lines::default();
+        for (id, entry) in &listed {
+            if let Some(line) = entry.level_line {
+                lines.levels.insert(*id, line);
+            }
+            for (name, _, line) in &entry.params {
+                if let Some(line) = line {
+                    lines.params.insert((*id, *name), *line);
+                }
+            }
+        }
         Config {
             registry: self.registry,
             rules: self
@@ -84,6 +131,7 @@ impl<'r> Validator<'_, 'r> {
                 .map(|rule| resolve(rule, &listed))
                 .collect(),
             exceptions,
+            lines,
         }
     }
 

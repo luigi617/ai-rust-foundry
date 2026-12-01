@@ -1,6 +1,7 @@
 mod formats;
 mod human_output;
 mod json_output;
+mod policy_diff_output;
 
 use serde_json::Value;
 

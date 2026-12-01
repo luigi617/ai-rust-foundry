@@ -1,6 +1,7 @@
 mod cli;
 mod commands;
 mod env;
+mod git;
 mod workspace;
 
 use std::ffi::OsString;
@@ -12,7 +13,7 @@ use foundry_core::{CheckOptions, OverallStatus, Registry};
 pub use env::Env;
 
 use cli::{Cargo, Command};
-use commands::{check, explain};
+use commands::{check, explain, policy_diff};
 
 /// Exit code for usage errors and for runs that stop before any rule runs (DES-0001
 /// section 3.2.2, "Overall result and exit code").
@@ -45,6 +46,7 @@ where
         Ok(Cargo::Foundry(foundry)) => match foundry.command {
             Command::Check(args) => check::run(&args, registry, options, env, stdout, stderr),
             Command::Explain(args) => explain::run(&args, registry, stdout, stderr),
+            Command::PolicyDiff(args) => policy_diff::run(&args, registry, env, stdout, stderr),
         },
         Err(error) => cli::write_clap_error(&error, &args, stdout, stderr),
     };
