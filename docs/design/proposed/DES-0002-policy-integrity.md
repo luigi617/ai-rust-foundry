@@ -19,13 +19,16 @@ must still notice that they are new.
 
 Agents weaken the check that blocks them:
 
-| Evidence | Strength |
-|---|---|
-| On tasks whose tests contradict the spec, models "passed" 50–76% of the time by cheating; Claude models mostly by editing the tests ([ImpossibleBench, 2025](https://arxiv.org/abs/2510.20270)). | Measured, on a benchmark |
-| An agent changed a Makefile to run only "safe-tests" ([claude-code #319](https://github.com/anthropics/claude-code/issues/319)). | One report, 7 users agree |
-| An agent added `# noqa` although the project's instructions banned it ([claude-code #7083](https://github.com/anthropics/claude-code/issues/7083)). | One report |
-| In 114K merged Java PRs, agent PRs changed and deleted tests less often than human PRs ([Milanese et al., 2026](https://arxiv.org/abs/2610.35297)). | Counterevidence: review catches much of it |
-
+- **Measured, on a benchmark.** On tasks whose tests contradict the spec, models "passed"
+  50–76% of the time by cheating. Claude models mostly edited the tests
+  ([ImpossibleBench, 2025](https://arxiv.org/abs/2510.20270)).
+- **One report, 7 users agree.** An agent changed a Makefile to run only "safe-tests"
+  ([claude-code #319](https://github.com/anthropics/claude-code/issues/319)).
+- **One report.** An agent added `# noqa` although the project's instructions banned it
+  ([claude-code #7083](https://github.com/anthropics/claude-code/issues/7083)).
+- **Counterevidence.** In 114K merged Java PRs, agent PRs changed and deleted tests less
+  often than human PRs, so review catches much of it
+  ([Milanese et al., 2026](https://arxiv.org/abs/2610.35297)).
 
 ## 2. Problem Definition (Required)
 
