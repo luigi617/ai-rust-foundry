@@ -1,0 +1,17 @@
+[package]
+name = "foundry-core"
+description = "Config, rule model, check engine and reporters for AI-Rust-Foundry."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+globset = { version = "0.4", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
+
+[dev-dependencies]
+tempfile = "3"

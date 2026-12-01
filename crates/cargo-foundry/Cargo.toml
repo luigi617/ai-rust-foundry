@@ -1,0 +1,18 @@
+[package]
+name = "cargo-foundry"
+description = "The `cargo foundry` command of AI-Rust-Foundry."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+foundry-core = { path = "../foundry-core" }
+
+[dev-dependencies]
+assert_cmd = "2"
+predicates = "3"
+serde_json = "1"
+tempfile = "3"
