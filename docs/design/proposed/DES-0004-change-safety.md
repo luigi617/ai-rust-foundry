@@ -16,14 +16,14 @@
 rule levels, statuses, exceptions and output. It defines no rule. This design adds three
 rules for changes that break promises to users or bring in code from outside.
 
-The [research](../../research/ai-repo-problems.md) (group C) found:
+Studies and reports on AI-written code show:
 
 | Problem | Evidence | What a repository check can do |
 |---|---|---|
-| C1 Regressions and follow-up fixes | Measured: merged agent PRs need a follow-up fix 1.62× as often as human PRs ([Takerngsaksiri](https://arxiv.org/abs/2609.26847)); 45.1% of merged Claude Code PRs needed more changes ([Watanabe](https://arxiv.org/abs/2509.14745)). One study finds the gap mostly goes away when adjusted for change size (2601.20109, abstract only). These are behavior regressions, so they support this design only indirectly. | Catch broken public APIs. Behavior is the job of tests. |
-| C2 Security weaknesses | Measured, but mostly on older models and other languages. 182 repos: more corrective maintenance and more vulnerable dependencies, tied to the rate of unreviewed changes ([Xia & Miller](https://arxiv.org/abs/2607.09902)). | Run existing advisory checks on dependencies. |
-| C3 Made-up APIs and packages | Measured: 5.2–21.7% of suggested packages do not exist; 43% of made-up names come back on every rerun, so attackers can register them ([Spracklen](https://arxiv.org/abs/2406.10279)). For Rust crates, only a paper abstract (no numbers). | Show every new direct dependency to the reviewer. |
-| C4 Destructive actions | Many reports, no measurements. | Nothing: this is agent permissions, not repository policy. |
+| Regressions and follow-up fixes | Measured: merged agent PRs need a follow-up fix 1.62× as often as human PRs ([Takerngsaksiri](https://arxiv.org/abs/2609.26847)); 45.1% of merged Claude Code PRs needed more changes ([Watanabe](https://arxiv.org/abs/2509.14745)). One study finds the gap mostly goes away when adjusted for change size ([abstract only](https://arxiv.org/abs/2601.20109)). These are behavior regressions, so they support this design only indirectly. | Catch broken public APIs. Behavior is the job of tests. |
+| Security weaknesses | Measured, but mostly on older models and other languages. 182 repos: more corrective maintenance and more vulnerable dependencies, tied to the rate of unreviewed changes ([Xia & Miller](https://arxiv.org/abs/2607.09902)). | Run existing advisory checks on dependencies. |
+| Made-up APIs and packages | Measured: 5.2–21.7% of suggested packages do not exist; 43% of made-up names come back on every rerun, so attackers can register them ([Spracklen](https://arxiv.org/abs/2406.10279)). For Rust crates, only a [paper abstract](https://arxiv.org/abs/2606.08444) (no numbers). | Show every new direct dependency to the reviewer. |
+| Destructive actions | Many reports ([gemini-cli #15821](https://github.com/google-gemini/gemini-cli/issues/15821)), no measurements. | Nothing: this is agent permissions, not repository policy. |
 
 A crate or method that does not exist fails `cargo build`. What is left: a real crate
 name that is the wrong crate, or a malicious one.
@@ -32,9 +32,9 @@ public API with a git revision and knows semver; it skips `publish = false` crat
 [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) checks advisories, licenses, bans
 and sources, with its own `deny.toml`.
 
-**Evidence gaps.** No source shows agents breaking public Rust APIs; the case rests on C1
-in general and on library maintainers (charter section 8). No Rust field data was found on
-attackers registering crate names that AI makes up.
+**Evidence gaps.** No source shows agents breaking public Rust APIs; the case rests on
+follow-up fixes in general and on library maintainers, who must keep their API promises.
+No Rust field data was found on attackers registering crate names that AI makes up.
 
 ## 2. Problem Definition (Required)
 
@@ -43,7 +43,7 @@ attackers registering crate names that AI makes up.
 - **New crates slip through.** A new line in `Cargo.toml` is easy to miss in a long
   `Cargo.lock` diff. A made-up name that an attacker registered builds fine.
 - **Dependency checks sit outside the policy.** Projects call these tools from CI scripts.
-  A missing tool or a dropped step can look like a pass (charter G2).
+  A missing tool or a dropped step can look like a pass.
 
 ### 2.1 Goals (Required)
 
@@ -60,7 +60,7 @@ attackers registering crate names that AI makes up.
 - Code security scanning. Not covered by any current design; Clippy covers a little.
 - `unsafe` in dependencies. cargo-geiger has no stable output; later.
 - Looking up crates on crates.io. See Section 4.
-- Sandboxing or limiting agent actions (C4). Not a repository check.
+- Sandboxing or limiting agent actions. Not a repository check.
 - Layering between workspace crates: `arch.crate-deps`
   ([DES-0002](DES-0002-architecture-boundaries.md), proposed). Workspace-wide crate bans
   belong in cargo-deny `[bans]`, run by `deps.deny`.
@@ -184,9 +184,9 @@ origin/main`. At `warn` this is a review signal.
 |---|---|
 | A pass is taken as "the change is safe". | `explain` limits (R-017). |
 | A malicious crate is approved by a quick review. | Help text says what to check; cargo-vet or `[bans] allow` for a hard gate. |
-| `deps.deny` results change as the advisory database grows. This breaks charter principle 3 (same result every time) and DES-0001 R-025. | Accepted: the rule is `allow` by default, a new advisory is a real new problem, and cargo-deny owns the fetch. crates.io data changes every day without the code changing. Open Question 4. |
+| `deps.deny` results change as the advisory database grows. This breaks "same result every time" (DES-0001 R-025). | Accepted: the rule is `allow` by default, a new advisory is a real new problem, and cargo-deny owns the fetch. crates.io data changes every day without the code changing. Open Question 4. |
 | Parsing tool output breaks on a new release. | Minimum versions (R-004); unreadable output is `error` (R-012); T-015. |
-| `deps.deny` exceptions live in `deny.toml`, so Foundry does not show them (principle 9). | DES-0003 `integrity.gates` reports every `deny.toml` change. |
+| `deps.deny` exceptions live in `deny.toml`, so Foundry does not show them, though exceptions should be visible. | DES-0003 `integrity.gates` reports every `deny.toml` change. |
 | One exception on a crate's `Cargo.toml` hides all its future new crates. | Open Question 3. |
 | The tools build project code. | Same trust as running them directly (DES-0001 3.5). |
 
@@ -197,7 +197,7 @@ origin/main`. At `warn` this is a review signal.
 | **Do nothing:** run `cargo-semver-checks-action`, `cargo-deny-action` or cargo-audit from CI. | No new code. | A dropped step or missing tool leaves no trace; no shared output; nothing lists new crates. cargo-audit checks advisories only. | Leaves the Section 2 problems. |
 | **GitHub `dependency-review-action`:** lists new and changed dependencies on a PR; checks advisories and licenses. | Ready to use; can block a PR. | GitHub PRs only, not local or for agents; no Foundry output. | Not part of `cargo foundry check`. Can run next to these rules. |
 | **Public API snapshot** (`cargo-public-api`): commit the API as text; fail when it differs. | No base revision; the change shows in the diff. | Needs nightly; every addition needs a file update; does not know semver. | More work per change for the MVP. May come back later. |
-| **Look up new crates on crates.io:** flag crates that are very new, have few downloads or no repository. | Targets made-up crate names that attackers registered. | Needs the network; results change every day; rate limits. | Breaks principle 3 without the reasons that justify `deps.deny` (3.5). |
+| **Look up new crates on crates.io:** flag crates that are very new, have few downloads or no repository. | Targets made-up crate names that attackers registered. | Needs the network; results change every day; rate limits. | Breaks "same result every time" without the reasons that justify `deps.deny` (3.5). |
 | **Require audits (`cargo-vet`) or an allowlist** in `foundry.toml`. | A hard supply-chain gate. | cargo-vet is heavy to set up; an allowlist copies cargo-deny `[bans] allow`. | Too heavy as a default. Projects can use either next to these rules. |
 
 ## 5. Testing (Required)
@@ -226,15 +226,15 @@ captured from the minimum supported real versions, and log their arguments.
 
 ## 7. Open Questions
 
-1. **Shared base.** DES-0003, DES-0004 and DES-0005 all need a base revision. Proposal:
+1. **Shared base.** DES-0003 and this design both need a base revision. Proposal:
    one DES-0001 amendment adds `check --base REV`, since unknown flags are errors today.
    — maintainers
 2. **Missing base, and default levels.** DES-0001 lets only the engine mark a rule
    `not-run`, with no reason shown. Should the engine skip rules that need `--base` when it
    is not given, and say why? If yes, these rules are `not-run` (`incomplete`, exit 0). If
-   no, they are `error`, which fails the run at `deny`. Same need as DES-0005 R-009 and
-   DES-0003. Separately, DES-0001 3.4 should allow non-`deny` defaults for rules that need
-   an outside tool or a base, or only give a review signal. — maintainers
+   no, they are `error`, which fails the run at `deny`. Same need as DES-0003.
+   Separately, DES-0001 3.4 should allow non-`deny` defaults for rules that need an outside
+   tool or a base, or only give a review signal. — maintainers
 3. **Exception scope.** One exception on a `Cargo.toml` hides every later new crate from
    that crate. Same question as DES-0002 "Exception scope". — maintainers
 4. Should `deps.deny` take a parameter to run with a pinned advisory database and no fetch,
