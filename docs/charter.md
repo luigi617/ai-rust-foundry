@@ -1,4 +1,4 @@
-# AI-Native Rust Foundry — Project Charter
+# AI-Rust-Foundry — Project Charter
 
 > Make your Rust codebase AI-native by design — easy to understand, safe to change, and built to last.
 
@@ -27,9 +27,10 @@ with as it was before.**
 **Build an open-source Rust tool that keeps a project's engineering rules intact as the
 code changes, and show with repeatable tests that it works.**
 
-Foundry lets a project:
+AI-Rust-Foundry lets a project:
 
-1. **Write down** its rules once, in one small config file: which parts may depend on
+1. **Write down** its rules once, in one small config file (optional; sensible defaults
+   apply without it): which parts may depend on
    which, what must stay compatible, safety and dependency rules, and allowed exceptions.
 2. **Check** those rules the same way every time, on a laptop and in CI, using the Rust
    toolchain and existing tools wherever possible.
@@ -40,14 +41,14 @@ Foundry lets a project:
 
 ## 4. What an AI-native repository looks like
 
-| Quality | What it means | How Foundry helps |
+| Quality | What it means | How AI-Rust-Foundry helps |
 |---|---|---|
 | **Easy to understand** | Contributors quickly find the right code, its interfaces and its hidden rules. | Clear owners and boundaries; short, project-specific notes, given only when needed. |
 | **Safe to change** | Everyday changes do not break the project's rules. | Dependency and architecture checks, protected quality gates, reviewed exceptions. |
 | **Easy to check** | Contributors can reproduce bugs and check every rule. | Checks that give the same result every time, compatibility checks, clear error messages. |
 | **Knowledge is kept** | Important knowledge is not lost between sessions or people. | Decision records, written promises, notes on major changes. |
 
-These qualities matter more than the number of checks or files Foundry creates.
+These qualities matter more than the number of checks or files AI-Rust-Foundry creates.
 
 ## 5. Goals
 
@@ -57,8 +58,8 @@ These qualities matter more than the number of checks or files Foundry creates.
 | G2 | **One command to check everything.** A check that did not run is never shown as passed. | Local and CI results match; skipped checks are visible. |
 | G3 | **Clear feedback.** Every problem says what is wrong, why it matters and how to fix it, for both people and tools. | Agents usually fix problems without human help. |
 | G4 | **Only the notes that help.** Give contributors only the project knowledge they cannot work out themselves, when they need it. | Notes improve results without raising cost much; notes that do not help are removed. |
-| G5 | **Works with existing projects.** Add it step by step, without rewriting the project or overwriting its settings. | A real project can set it up in under an hour and keeps using it. |
-| G6 | **Prove it helps.** Show, compared with existing tools set up well, that Foundry makes later tasks succeed more often, breaks fewer promises or saves review time. | Published results that others can repeat, including results that show no benefit. |
+| G5 | **Works with existing projects.** Add it step by step, without rewriting the project or overwriting its settings. | A real project can run it with no setup and keeps using it. |
+| G6 | **Prove it helps.** Show, compared with existing tools set up well, that AI-Rust-Foundry makes later tasks succeed more often, breaks fewer promises or saves review time. | Published results that others can repeat, including results that show no benefit. |
 
 ## 6. Principles
 
@@ -69,7 +70,8 @@ Every design must follow these. A design that breaks one must say so and explain
 2. **Code first, instructions second.** Use Rust's types, visibility and crate boundaries
    before written rules. A type that only holds valid input beats a comment asking people
    to validate.
-3. **Same result every time.** Required checks run without an AI model or internet access.
+3. **Same result every time.** Required checks give the same result for the same code and
+   config.
 4. **Use existing tools.** Use Clippy, rustfmt, cargo-deny, cargo-semver-checks and other
    proven tools. Build something new only when there is a real gap.
 5. **Works with any agent.** Use open formats such as `AGENTS.md` and Agent Skills, not
@@ -77,21 +79,20 @@ Every design must follow these. A design that breaks one must say so and explain
 6. **Same rules for everyone.** People and AI agents follow the same rules.
 7. **Short notes only.** Never write general summaries or repeat what the code or compiler
    already says. Fewer, more precise notes are better.
-8. **Rule changes get their own review.** Changing a check, a baseline or a rule is reviewed
+8. **Rule changes get their own review.** Changing a check, a level or an exception is reviewed
    apart from normal work and can never happen quietly.
 9. **Visible exceptions.** Every exception has a clear scope and a reason, and anyone can
    see it.
-10. **Adopt step by step.** Existing problems can be recorded so only new ones fail. That
-    record can only get smaller without a review.
+10. **Adopt step by step.** A project can run with no config at all, then adjust levels
+    and add exceptions over time.
 11. **No false promises.** Passing checks does not prove code is correct, secure or easy
-    to maintain. Say what Foundry cannot check.
-12. **Proof over opinion.** Defaults and rules stay only if they are shown to help. Rough
-    measures such as file length are warnings, not failures, until proven useful.
+    to maintain. Say what AI-Rust-Foundry cannot check.
+12. **Proof over opinion.** Defaults and rules stay only if they are shown to help.
 13. **Design before code.** Every change follows the [design process](design/README.md).
 
 ## 7. Scope
 
-### What Foundry is
+### What AI-Rust-Foundry is
 
 - A **rules-as-code tool** for Rust repositories: one config file, a `cargo` command and
   CI support.
@@ -99,7 +100,7 @@ Every design must follow these. A design that breaks one must say so and explain
 - A **research project** to find out which practices make AI-assisted work on code
   measurably better.
 
-### What Foundry is not
+### What AI-Rust-Foundry is not
 
 - Not a coding agent, a prompt collection or a project template.
 - Not a replacement for Cargo, Clippy, rustfmt, test frameworks or release tools.
@@ -116,7 +117,7 @@ Every design must follow these. A design that breaks one must say so and explain
 | Maintainers of public Rust libraries | Second | Protect public APIs and the quality of contributions. |
 | Companies with many Rust repositories | Later | The same rules across all repositories, with a record of who changed what. |
 
-Small scripts and toy projects are not the target. Foundry must save more work than it adds.
+Small scripts and toy projects are not the target. AI-Rust-Foundry must save more work than it adds.
 
 ## 9. How we know it is working
 
@@ -124,7 +125,7 @@ The project grows only while the evidence supports it:
 
 - **A real gap.** Trying existing tools side by side shows common problems they do not
   solve well. If they do solve them, helping improve those tools counts as success.
-- **Real use.** Other Rust projects keep Foundry in CI for weeks of real work, and it
+- **Real use.** Other Rust projects keep AI-Rust-Foundry in CI for weeks of real work, and it
   rarely blocks valid changes.
 - **Real benefit.** Tests over many changes in a row show more tasks done right, fewer
   broken promises or less review time than the same setup with existing tools.
