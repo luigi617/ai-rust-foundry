@@ -85,7 +85,7 @@ Result: WEAKER. 3 changes. Undo them and fix the code, or ask a maintainer to ac
 - **Current:** `<root>/foundry.toml` on disk, including uncommitted edits. The root and
   the cargo program are found as in DES-0001.
 - **Base:** the same file at the merge base of `REV` and `HEAD`. The merge base is the
-  commit where the branch started, so changes made on `REV` later do not count.
+  newest commit both share, so changes made only on `REV` do not count.
 - A missing file on either side is the default config.
 - An unlisted rule has its default level and default parameters.
 
@@ -95,7 +95,8 @@ Reported:
 
 - A rule's level is lower (`allow` < `warn` < `deny`). Removing a `deny` entry counts
   when the default is lower.
-- An exception whose `(rule, path)` pair is not at base. A wider path counts as new.
+- An exception whose `(rule, path)` pair is not at base. Any changed path counts as new,
+  even a narrower one: Foundry cannot compare globs.
 - A parameter value differs from base. Foundry cannot tell which way is stricter.
 
 Not reported:
@@ -107,7 +108,7 @@ Not reported:
 
 - Each change gives `foundry.toml` and its line. A removed entry gives the base line,
   marked `(base)`.
-- Changes are sorted by line; base lines come last.
+- Changes are sorted by line, then message. Base lines come last.
 - Human output may change between releases, as in DES-0001.
 - JSON is one stable document:
 
@@ -130,6 +131,10 @@ Not reported:
 
 - `status` is `passed`, `weaker`, `accepted` or `error`.
 - `kind` is `level-lowered`, `exception-added` or `parameter-changed`.
+- `notes` is a list of strings.
+- Each `errors` entry has the DES-0001 config error fields: `file`, `line`, `column`,
+  `key`, `message`, `help`. Fields that do not apply, such as `key` for a git error, are
+  `null`.
 
 #### Result and exit code
 
@@ -150,8 +155,10 @@ Not reported:
 
 #### Accepting an intended change
 
-`--accept` lists the same changes but exits 0. A project decides who may pass it, for
-example a CI job that runs only when a maintainer adds a label.
+`--accept` lists the same changes but exits 0. A project decides who may pass it. On
+GitHub, the CI step adds `--accept` when the pull request has a label, and runs again when
+a label is added. Anyone with triage access can add labels, so for a real gate use a
+check only maintainers can approve, such as a protected environment.
 
 #### Git use
 
@@ -177,12 +184,12 @@ the index or files.
 
 ### 3.4 Compatibility and migration
 
-- Adds a command. `check` and `explain` do not change. DES-0001 R-001 lists the commands,
-  so this needs an amendment (Section 6).
-- CI adds one step, with the base history available:
+- Adds a command. `check` and `explain` do not change. DES-0001 requires `check` and
+  `explain` but does not forbid other commands, so it needs no amendment.
+- CI adds one step to pull request jobs, with the base history available:
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: actions/checkout@v7
   with: { fetch-depth: 0 }
 - run: cargo foundry policy-diff --base origin/${{ github.base_ref }}
 ```
@@ -213,7 +220,7 @@ the index or files.
   config.
 - **Pros:** Covers tests, lint config, CI and instruction files.
 - **Cons:** It does not know `foundry.toml` levels and exceptions. Not yet checked if it
-  can be taught (Section 7).
+  can be taught (Section 6).
 - **Why rejected:** Use it for everything else. This command covers the one file only
   Foundry understands.
 
@@ -245,17 +252,13 @@ commit a base, then edit `foundry.toml`. Runs pass `--base` unless the test says
 | T-007 | Not weaker | Raise a level, remove an exception, change a reason, reorder keys, use table form. | `passed`, exit 0. | R-006 |
 | T-008 | Location | Lower a level on line 6; remove an entry from base line 9. | Line 6; base line 9 marked `(base)`, listed last. | R-007 |
 | T-009 | Exit codes | Weaker without and with `--accept`. | Exit 1 `weaker`; exit 0 `accepted`, same changes listed. | R-008 |
-| T-010 | Bad current config | Current `foundry.toml` has an unknown rule. | Exit 2 with the same error as `check`. | R-009 |
+| T-010 | No workspace, bad config | Run in an empty folder; then current `foundry.toml` has an unknown rule. | Exit 2 each time; the config error matches `check`. | R-009 |
 | T-011 | Git problems | No git on `PATH`; no repository; `--base nope`; shallow clone; unrelated histories. | Exit 2 with help each time. | R-009 |
 | T-012 | Old base | Base file is bad TOML; then it names an unknown rule. | Default config, or entry skipped; one note each. | R-010 |
 | T-013 | JSON and same output | Passed, weaker and error runs in JSON; repeat from another path, with and without `NO_COLOR`. | One parseable document each with all fields; byte-identical runs; no color. | R-011 |
 | T-014 | Read-only | Fake `git` logs its calls; compare refs, index and files. | Only `merge-base` and `show`; nothing changed. | R-012 |
 
-## 6. Open Questions
-
-- **DES-0001 change.** Amend DES-0001 R-001 to list `policy-diff`. — maintainers
-
-## 7. Decision (Required)
+## 6. Decision (Required)
 
 - **Outcome:**
 - **Date:**
