@@ -134,8 +134,10 @@ FAIL   comments.max-lines  (deny)  1 violation
 
 ### 3.5 Security and risk
 
-- **A long comment is split by a blank line.** That gives two comments that each pass. Review catches it; a raised `limit` is a policy change that
-  `policy-diff` reports.
+- **A long comment is split by a blank line.** That gives two comments that each pass.
+  Review catches it.
+- **`limit` is raised to pass.** That is a policy change; DES-0002 `policy-diff` reports
+  it.
 - **The lexer differs from rustc on new syntax.** Use the lexer rust-analyzer maintains,
   which tracks rustc.
 - **License headers.** A `// SPDX-License-Identifier:` line at the top is reported.
