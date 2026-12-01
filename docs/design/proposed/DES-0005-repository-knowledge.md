@@ -14,23 +14,22 @@
 
 Projects keep knowledge for agents in instruction files (`AGENTS.md`, `CLAUDE.md`) and in
 decision records. This design adds rules that keep this knowledge correct. It builds on
-[DES-0001](../accepted/DES-0001-cli-config-and-check-model.md). The
-[research](../../research/ai-repo-problems.md), group D, found:
+[DES-0001](../accepted/DES-0001-cli-config-and-check-model.md). Studies and reports show:
 
-| # | Problem | Evidence | Here |
-|---|---|---|---|
-| D1 | Instruction files cut | Codex silently cuts `AGENTS.md` at 32 KiB, its default `project_doc_max_bytes` ([openai/codex #13386](https://github.com/openai/codex/issues/13386), read in full, still open on 2026-12-01). | `knowledge.instruction-size` |
-| D1 | Instruction files stale | 23% of 356 repos had stale code references ([2606.09090](https://arxiv.org/abs/2606.09090), abstract only). | `knowledge.instruction-refs` |
-| D1 | Instruction edits not reviewed; files ignored | Over 70% of edits get no real review ([2611.18582](https://arxiv.org/abs/2611.18582), abstract only). Many user reports of ignored files ([claude-code #2544](https://github.com/anthropics/claude-code/issues/2544)). | Non-goals |
-| D2 | Code cites decisions that no longer hold | No source. This repository cites DES rules in code; the rule is dogfooding. | `knowledge.decision-refs` |
-| D3 | Large changes | Large agent PRs are rejected more often ([Ehsani et al. 2026](https://arxiv.org/abs/2601.15195), measured). PR size and review time rose (Faros AI, vendor). | `knowledge.change-size` |
+| Problem | Evidence | Here |
+|---|---|---|
+| Instruction files cut | Codex silently cuts `AGENTS.md` at 32 KiB, its default `project_doc_max_bytes` ([openai/codex #13386](https://github.com/openai/codex/issues/13386), read in full, still open on 2026-12-01). | `knowledge.instruction-size` |
+| Instruction files stale | 23% of 356 repos had stale code references ([2606.09090](https://arxiv.org/abs/2606.09090), abstract only). | `knowledge.instruction-refs` |
+| Instruction edits not reviewed; files ignored | Over 70% of edits get no real review ([2611.18582](https://arxiv.org/abs/2611.18582), abstract only). Many user reports of ignored files ([claude-code #2544](https://github.com/anthropics/claude-code/issues/2544)). | Non-goals |
+| Code cites decisions that no longer hold | No source. This repository cites DES rules in code; the rule is dogfooding. | `knowledge.decision-refs` |
+| Large changes | Large agent PRs are rejected more often ([Ehsani et al. 2026](https://arxiv.org/abs/2601.15195), measured). PR size and review time rose ([Faros AI](https://www.faros.ai/blog/ai-software-engineering), vendor). | `knowledge.change-size` |
 
 **Counterevidence.** Context files mostly did not raise success and raised cost by over
 20% ([Gloaguen et al. 2026](https://arxiv.org/abs/2602.11988), read in full); another study
 found `AGENTS.md` cut runtime by 28.6% ([2601.20404](https://arxiv.org/abs/2601.20404),
 abstract only). So Foundry does not judge or add context; it checks only that named paths
-exist and that `AGENTS.md` fits. The two `deny` defaults rest on one issue and one abstract; they are `deny`
-because the checks are cheap and give few false alarms.
+exist and that `AGENTS.md` fits. The two `deny` defaults rest on one issue and one
+abstract; they are `deny` because the checks are cheap and give few false alarms.
 
 ## 2. Problem Definition (Required)
 
@@ -54,11 +53,11 @@ because the checks are cheap and give few false alarms.
 - Making agents follow instructions. That happens in the agent session, not the repository.
   A rule that matters belongs in `foundry.toml`.
 - Size budgets for `CLAUDE.md` and Copilot files. No source gives one.
-- Requiring decision records for any code. Charter: not a required set of documents.
+- Requiring decision records for any code. Foundry does not require a set of documents.
 - Review of instruction-file edits. No design covers it (DES-0003 also excludes it); a check
   cannot judge an edit. Use CODEOWNERS on these files.
-- Unrelated edits (A4). A check cannot know the task.
-- Who wrote the code, license, sign-off (DCO), AI disclosure (D4). Legal or project
+- Unrelated edits. A check cannot know the task.
+- Who wrote the code, license, sign-off (DCO), AI disclosure. Legal or project
   policy, not checkable.
 
 ## 3. Solution (Required)
@@ -142,7 +141,7 @@ Parameters `max-lines` (integer, default `400`) and `base` (string, default
   `-diff` files (`.gitattributes`) and `Cargo.lock`.
 - Over `max-lines`: one problem with no file (it cannot be excepted), giving the count and
   the five largest files.
-- Default `allow`, per the charter. `400` is a common review guideline, not a measured limit.
+- Default `allow`: Foundry imposes no size limit. `400` is a common review guideline, not a measured limit.
 
 #### Errors and dependencies
 
@@ -178,7 +177,7 @@ comment scanner. Git runs as a read-only command, as in DES-0003.
   `warn` while fixing.
 - **Deviation from DES-0001.** DES-0001 3.4 says new rules default to `deny`.
   `knowledge.decision-refs` defaults to `warn` (no evidence) and `knowledge.change-size`
-  to `allow` (the charter rules out a required size limit). This is a statement there, not
+  to `allow` (Foundry imposes no required size limit). This is a statement there, not
   a rule, so no amendment is needed.
 
 ### 3.5 Security and risk
@@ -208,8 +207,8 @@ comment scanner. Git runs as a read-only command, as in DES-0003.
 
 ### 4.4 Generate `AGENTS.md`, or ask an LLM whether it is current
 
-- **Why rejected:** Generated context raised cost and did not help (Gloaguen et al.;
-  charter principle 7). An LLM verdict is not the same every time (principle 3).
+- **Why rejected:** Generated context raised cost and did not help ([Gloaguen et al.](https://arxiv.org/abs/2602.11988)).
+  An LLM verdict is not the same every time; a required check must be.
 
 ## 5. Testing (Required)
 
@@ -223,7 +222,7 @@ under test to `deny`, unless stated otherwise.
 | T-003 | Not paths | URL, `#anchor`, `~/x`, `` `src/*.rs` ``, `` `origin/main` ``, `` `a b/c` ``, and `@team` in `CLAUDE.md`. | No problems. | R-003 |
 | T-004 | Packages | `cargo test -p foundry-core`, `cargo update -p serde` (in `Cargo.lock`), `-p 'foundry-*'`, `-pfoundry-core@0.1.0`, `--package gone`, `--package=gone`, inline and in a fenced block. | One problem per `gone` use (four). | R-004 |
 | T-005 | Size chain | `max-bytes` 32768. (a) Root `AGENTS.md` 20 KiB, `crates/a/AGENTS.md` 15 KiB. (b) Same, `max-bytes` 40000. (c) Root 40 KiB, `crates/a` 1 KiB. (d) `CLAUDE.md` 40 KiB. | (a) One problem at `crates/a/AGENTS.md` listing both. (b) Pass. (c) One problem at `crates/a/AGENTS.md`. (d) Pass. | R-005 |
-| T-006 | Missing decision | Comments cite `DES-0009`, `DES-0001 R-999`, `DES-0001 R-001, R-998`, an ID with two files, and a row marked `Removed by`. Also `"DES-0009"` in a string, `XDES-0001`, and a rule added by an amendment. | Five problems. The string, `XDES-0001`, `R-001` and the added rule pass. | R-006 |
+| T-006 | Missing decision | Comments cite `DES-9999`, `DES-0001 R-999`, `DES-0001 R-001, R-998`, an ID with two files, and a row marked `Removed by`. Also `"DES-9999"` in a string, `XDES-0001`, and a rule added by an amendment. | Five problems. The string, `XDES-0001`, `R-001` and the added rule pass. | R-006 |
 | T-007 | Not in force | Cite a `Proposed`, a `Denied` and a `Superseded` design. | Three problems; help names the new design. | R-007 |
 | T-008 | Change size | Commit base; change 200 lines, add an untracked 100-line file, a binary file, a `-diff` file and `Cargo.lock` lines; `max-lines` 250. | One problem with no file, count 300. Adding an exception with `path = "**"` does not change the result: still `failed`. | R-008, R-009 |
 | T-009 | Base errors | `base = "nope"`; shallow clone; no repository; `git` missing from `PATH`. | Each `error`, help names `base` and fetching; exit 1. | R-010 |
