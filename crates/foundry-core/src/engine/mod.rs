@@ -36,6 +36,7 @@ pub fn check(config: &Config<'_>, workspace: &Workspace, options: &CheckOptions)
     let mut used = vec![false; exceptions.len()];
     let mut results = Vec::new();
     let mut disabled = Vec::new();
+    let mut finished = BTreeSet::new();
     for (rule, rule_config) in config.resolved_rules() {
         let id = rule.id();
         let Some(level) = rule_config.level.enabled() else {
@@ -52,14 +53,17 @@ pub fn check(config: &Config<'_>, workspace: &Workspace, options: &CheckOptions)
             };
             match run_catching_panics(rule, &ctx).and_then(check_paths) {
                 Err(error) => Execution::Error(error),
-                Ok(outcome) => Execution::Finished {
-                    diagnostics: outcome
-                        .problems
-                        .into_iter()
-                        .map(|problem| diagnose(id, level, problem, exceptions, &mut used))
-                        .collect(),
-                    notes: outcome.notes,
-                },
+                Ok(outcome) => {
+                    finished.insert(id);
+                    Execution::Finished {
+                        diagnostics: outcome
+                            .problems
+                            .into_iter()
+                            .map(|problem| diagnose(id, level, problem, exceptions, &mut used))
+                            .collect(),
+                        notes: outcome.notes,
+                    }
+                }
             }
         };
         results.push(RuleResult {
@@ -68,11 +72,13 @@ pub fn check(config: &Config<'_>, workspace: &Workspace, options: &CheckOptions)
             execution,
         });
     }
+    // Only a rule that finished could have matched its exceptions. An exception of a
+    // rule that errored, was skipped or is `allow` is not known to be stale (R-019).
     let unused_exceptions = exceptions
         .iter()
         .zip(&used)
         .enumerate()
-        .filter(|(_, (_, used))| !**used)
+        .filter(|(_, (exception, used))| !**used && finished.contains(&exception.rule()))
         .map(|(index, (exception, _))| UnusedException {
             index,
             rule: exception.rule(),
