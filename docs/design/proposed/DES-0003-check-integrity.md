@@ -111,7 +111,7 @@ exception can hide them (DES-0001 R-018).
 | Change | Example message |
 |---|---|
 | A rule's level is lower (`allow` < `warn` < `deny`) | ``foundry.toml:6: rule `tool.clippy` lowered from deny to warn`` |
-| A new exception: a `(rule, path)` pair not at base | ``foundry.toml:14: new exception for `arch.layers` on `crates/**`: <reason>`` |
+| A new exception: a `(rule, path)` pair not at base | ``foundry.toml:14: new exception for `arch.crate-deps` on `crates/**`: <reason>`` |
 | A parameter changed, in either direction (Foundry does not know which way is stricter) | ``foundry.toml:9: `docs.size` parameter `limit` changed from 100 to 200`` |
 | A `[[boundaries]]` entry or `deny` name removed, or `include-dev` turned off (if DES-0002 is accepted) | ``foundry.toml:21: boundary `domain` no longer denies `app` `` |
 
