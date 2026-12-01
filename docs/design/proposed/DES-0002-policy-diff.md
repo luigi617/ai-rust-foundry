@@ -42,7 +42,7 @@ effect of a code change.
 ### 2.1 Goals (Required)
 
 - Report every change that makes `foundry.toml` weaker than on the base branch.
-- Fail by default, with a clear way to accept an intended change.
+- Fail when something is weaker. How an intended change still merges is a CI decision.
 - Nothing in `foundry.toml` can turn the comparison off.
 - Same result for the same base commit and files; local git only, no network.
 
@@ -60,7 +60,7 @@ effect of a code change.
 A new command compares `foundry.toml` with its version on the base branch:
 
 ```
-cargo foundry policy-diff --base REV [--accept] [--format human|json] [--manifest-path PATH]
+cargo foundry policy-diff --base REV [--format human|json] [--manifest-path PATH]
 ```
 
 It is a command, not a rule, so `foundry.toml` cannot turn it off. `check` does not
@@ -75,7 +75,7 @@ WEAKER  new exception for `example.no-todo` on `crates/**`: "later"
 WEAKER  `example.max-size` parameter `limit` changed from 500 to 800
   --> foundry.toml:9
 
-Result: WEAKER. 3 changes. Undo them and fix the code, or ask a maintainer to accept them.
+Result: WEAKER. 3 changes. Undo them and fix the code, or ask a maintainer to approve them.
 ```
 
 ### 3.2 Detailed design (Required)
@@ -129,7 +129,7 @@ Not reported:
 }
 ```
 
-- `status` is `passed`, `weaker`, `accepted` or `error`.
+- `status` is `passed`, `weaker` or `error`.
 - `kind` is `level-lowered`, `exception-added` or `parameter-changed`.
 - `notes` is a list of strings.
 - Each `errors` entry has the DES-0001 config error fields: `file`, `line`, `column`,
@@ -143,7 +143,6 @@ Not reported:
 | Bad arguments, including no `--base` | — | 2 |
 | No workspace, invalid current config, or git cannot compare | `error` | 2 |
 | Something is weaker | `weaker` | 1 |
-| Something is weaker, with `--accept` | `accepted` | 0 |
 | Nothing is weaker | `passed` | 0 |
 
 - An invalid current config gives the same errors as `check`.
@@ -153,12 +152,12 @@ Not reported:
 - A base file that this Foundry cannot read counts as the default config, with a note.
 - A base entry for a rule that no longer exists is skipped, with a note.
 
-#### Accepting an intended change
+#### Intended changes
 
-`--accept` lists the same changes but exits 0. A project decides who may pass it. On
-GitHub, the CI step adds `--accept` when the pull request has a label, and runs again when
-a label is added. Anyone with triage access can add labels, so for a real gate use a
-check only maintainers can approve, such as a protected environment.
+The command has no switch to accept a change. An intended weakening still exits 1, and the
+project decides in CI how it merges: for example a maintainer merges past the failed
+check, or the step is skipped for a pull request a maintainer approved. A switch would
+add nothing CI cannot already do.
 
 #### Git use
 
@@ -169,14 +168,14 @@ the index or files.
 
 | ID | Rule | Rationale | Verified by |
 |---|---|---|---|
-| R-001 | `cargo foundry` MUST provide `policy-diff`, with `--base REV` required and `--accept`, `--format human\|json` and `--manifest-path` optional. | No base, no comparison. | T-001 |
+| R-001 | `cargo foundry` MUST provide `policy-diff`, with `--base REV` required and `--format human\|json` and `--manifest-path` optional. | No base, no comparison. | T-001 |
 | R-002 | `policy-diff` MUST compare `<root>/foundry.toml` on disk with the same file at the merge base of `REV` and `HEAD`. A missing file on either side MUST count as the default config. | Only this branch's changes count. | T-002, T-003 |
 | R-003 | `policy-diff` MUST report each lowered level, using default levels for unlisted rules. | Removing a `deny` entry is a lowered level too. | T-004 |
 | R-004 | `policy-diff` MUST report each exception whose `(rule, path)` pair is not at base. | A wider path is a new exception. | T-005 |
 | R-005 | `policy-diff` MUST report each parameter whose value differs from base. | Direction is unknown, so every change is shown. | T-006 |
 | R-006 | `policy-diff` MUST NOT report raised levels, removed exceptions, changed reasons, or changes in order, comments or form. | Low noise. | T-007 |
 | R-007 | Each change MUST give `foundry.toml` and its line, the base line for a removed entry. | Easy to find. | T-008 |
-| R-008 | `policy-diff` MUST exit 1 when something is weaker, and 0 when nothing is. With `--accept` it MUST list the changes and exit 0. | Fails by default; an intended change can pass and stays visible. | T-009 |
+| R-008 | `policy-diff` MUST exit 1 when something is weaker, and 0 when nothing is. | CI can block on it. | T-009 |
 | R-009 | No workspace, an invalid current config, or git that cannot compare MUST exit 2 with an error and help. | A comparison that did not run never passes. | T-010, T-011 |
 | R-010 | An unreadable base file MUST count as the default config, and base entries for unknown rules MUST be skipped, each with a note. | An old base never blocks every change. | T-012 |
 | R-011 | With `--format json`, `policy-diff` MUST print one document with the Section 3.2 fields. Output MUST follow DES-0001 R-024, R-025 and R-026. | Programs can read it; same result everywhere. | T-013 |
@@ -196,13 +195,13 @@ the index or files.
 
 ### 3.5 Security and risk
 
-- **CI drops the step or always passes `--accept`.** That is a CI file edit. Discipline
+- **CI drops or skips the step.** That is a CI file edit. Discipline
   or CODEOWNERS catch it.
 - **An agent does not run it locally.** CI catches the change. `AGENTS.md` can tell
   agents to run it.
 - **Weakening outside `foundry.toml`, such as `[lints]` in `Cargo.toml`.** Not covered;
   Discipline checks it.
-- **A stricter parameter change is reported.** Accept it. Parameters change rarely.
+- **A stricter parameter change is reported.** A maintainer approves it. Parameters change rarely.
 
 ## 4. Alternatives Considered (Required)
 
@@ -251,7 +250,7 @@ commit a base, then edit `foundry.toml`. Runs pass `--base` unless the test says
 | T-006 | Parameter | Change `limit` from 500 to 800, then to 200. | One change each time. | R-005 |
 | T-007 | Not weaker | Raise a level, remove an exception, change a reason, reorder keys, use table form. | `passed`, exit 0. | R-006 |
 | T-008 | Location | Lower a level on line 6; remove an entry from base line 9. | Line 6; base line 9 marked `(base)`, listed last. | R-007 |
-| T-009 | Exit codes | Weaker without and with `--accept`. | Exit 1 `weaker`; exit 0 `accepted`, same changes listed. | R-008 |
+| T-009 | Exit codes | One run with a weaker config, one with none. | Exit 1 `weaker`; exit 0 `passed`. | R-008 |
 | T-010 | No workspace, bad config | Run in an empty folder; then current `foundry.toml` has an unknown rule. | Exit 2 each time; the config error matches `check`. | R-009 |
 | T-011 | Git problems | No git on `PATH`; no repository; `--base nope`; shallow clone; unrelated histories. | Exit 2 with help each time. | R-009 |
 | T-012 | Old base | Base file is bad TOML; then it names an unknown rule. | Default config, or entry skipped; one note each. | R-010 |
