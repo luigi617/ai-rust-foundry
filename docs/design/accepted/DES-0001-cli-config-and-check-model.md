@@ -361,6 +361,4 @@ pass, report a problem (with or without a file), fail to run, crash, or add a no
 - **Decided by:** luigi liu
 - **Rationale:** Defines the base every rule needs: one optional config file, one trusted
   `check` result, visible exceptions, and human and JSON output.
-- **Conditions / follow-ups:** Update the implementation to match this design: remove
-  `init`, make `foundry.toml` optional with a default config, add `explain --format json`,
-  and use the new rule and test IDs.
+- **Conditions / follow-ups:** Update the implementation to match this design.
