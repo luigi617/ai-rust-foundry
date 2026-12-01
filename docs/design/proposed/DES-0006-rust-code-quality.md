@@ -12,23 +12,23 @@
 
 ## 1. Background / Context (Required)
 
-What the [research](../../research/ai-repo-problems.md) says about Rust habits in AI code:
+What reports say about Rust habits in AI code:
 
-| # | Problem | Evidence | Deterministic check | Here |
-|---|---|---|---|---|
-| E1 | `unwrap`, `expect`, `panic!` instead of `Result` | Repeated | Yes (Clippy) | `code.idioms` |
-| E1 | `clone` overuse; nested `Arc<Mutex<…>>` | Repeated | Partly; few lints | `code.idioms`, in part |
-| E1 | Needless `unsafe` | Repeated | Each use: yes. "Needless": no | `code.unsafe`, `code.safety-comments` |
-| E1 | Poor type design | Repeated | Weak signals only | `types` group, off |
-| A3 | Complexity and warnings rise and stay | Measured, not Rust | Needs a baseline | Non-goal |
+| Problem | Evidence | Deterministic check | Here |
+|---|---|---|---|
+| `unwrap`, `expect`, `panic!` instead of `Result` | Repeated | Yes (Clippy) | `code.idioms` |
+| `clone` overuse; nested `Arc<Mutex<…>>` | Repeated | Partly; few lints | `code.idioms`, in part |
+| Needless `unsafe` | Repeated | Each use: yes. "Needless": no | `code.unsafe`, `code.safety-comments` |
+| Poor type design | Repeated | Weak signals only | `types` group, off |
+| Complexity and warnings rise and stay | Measured, not Rust | Needs a baseline | Non-goal |
 
-The evidence for E1 is weak. It comes from forum and Hacker News posts
+The evidence for these habits is weak. It comes from forum and Hacker News posts
 ([1](https://users.rust-lang.org/t/using-ai-to-generate-rust-code/128758),
 [2](https://users.rust-lang.org/t/how-frequently-do-you-edit-ai-generated-code/142122),
 [3](https://users.rust-lang.org/t/recent-explosion-in-rust-rewrites-and-reimplementations-with-llms-thoughts/142939),
 [4](https://news.ycombinator.com/item?id=48210573)). No field study of `unsafe` or Clippy
-warnings in agent-written Rust was found. For A3, in repos that adopted Cursor,
-static-analysis warnings rose 30.3% and stayed up
+warnings in agent-written Rust was found. For complexity and warnings: in repos that
+adopted Cursor, static-analysis warnings rose 30.3% and stayed up
 ([He et al.](https://arxiv.org/abs/2511.04427)).
 
 Facts checked on Clippy 0.1.94:
@@ -61,10 +61,10 @@ Clippy can catch most of these habits, but in practice it does not:
 - New lints or analysis. See 4.2. Gaps go to Clippy upstream.
 - Judging type design. No reliable check exists; the `types` group gives weak signals.
 - Finding needless `Arc<Mutex<T>>` in general. No Clippy lint does this.
-- A general Clippy gate (`-D warnings`) and warning growth (A3). Needs a baseline; separate.
-- Security scanning beyond `unsafe` (C2). Not covered; no mature Rust scanner to integrate.
+- A general Clippy gate (`-D warnings`) and warning growth. Needs a baseline; separate.
+- Security scanning beyond `unsafe`. Not covered; no mature Rust scanner to integrate.
 - Finding new `#[allow]` or config edits that silence lints. DES-0003.
-- `unsafe` in dependencies. Not covered; a later design may use cargo-geiger.
+- `unsafe` in dependencies. Not covered; a separate design could use cargo-geiger.
 - Proving `unsafe` code is sound. That needs Miri or review.
 - Tests, examples, benches, non-default features, other targets. `unwrap` in tests is
   normal; `--all-features` does not compile for every crate.
@@ -148,7 +148,7 @@ Each problem has:
 |---|---|---|---|
 | R-001 | Each enabled `code.*` rule MUST run Clippy once per `check`, with the command in 3.2 and exactly its own enabled lints. | One known command; fits today's `Rule` model. | T-001 |
 | R-002 | `code.idioms` with every group off MUST pass without running Clippy. | No cost when off. | T-007 |
-| R-003 | Each Clippy message for a lint of the running rule MUST become one problem with lint name, root-relative file and line, help and rendered output. | Clear, fixable feedback (G3). | T-002 |
+| R-003 | Each Clippy message for a lint of the running rule MUST become one problem with lint name, root-relative file and line, help and rendered output. | Clear, fixable feedback. | T-002 |
 | R-004 | Messages for other lints MUST NOT become problems. | The rule reports only what it turned on. | T-003 |
 | R-005 | An error-level message, a non-zero exit, missing Clippy, start failure, crash, bad JSON or unknown profile lint MUST make the rule `error` with a reason. | Unfinished never passes (DES-0001 R-014). | T-004, T-005 |
 | R-006 | `code.unsafe` MUST report every `unsafe` use found by `unsafe_code`, also where in-code `allow` or `expect` turns it off. | Policy lives only in visible exceptions. | T-006, T-009 |
@@ -157,7 +157,7 @@ Each problem has:
 | R-009 | Problems MUST be sorted by file, line and lint, with duplicates (same file, line, lint and message) removed. | Same output every time (DES-0001 R-025). | T-008 |
 | R-010 | Foundry MUST NOT pass flags that turn on a lint that in-code attributes turn off, except `--force-warn unsafe_code`. | In-code `#[allow]` keeps working for other lints. | T-009 |
 | R-011 | Foundry MUST NOT print Clippy output while it runs. | JSON output stays valid. | T-010 |
-| R-012 | `explain` for each `code.*` rule MUST list its lints and the limits in 3.2. | No false promises (principle 11). | T-011 |
+| R-012 | `explain` for each `code.*` rule MUST list its lints and the limits in 3.2. | No false promises. | T-011 |
 | R-013 | A problem's location MUST be the first span inside the root along the macro expansion chain. | `unsafe` from a macro can still be excepted. | T-012 |
 
 ### 3.4 Compatibility and migration
@@ -183,7 +183,7 @@ Each problem has:
 |---|---|
 | Clippy compiles project code (build scripts, proc macros). | Same as running cargo; `explain` says so. |
 | An agent adds `#[allow(clippy::unwrap_used)]`. | DES-0003 flags new `#[allow]`. `allow(unsafe_code)` has no effect. |
-| A broad exception (`path = "**"`) allows `unsafe` everywhere. | Shown in every report; policy edits reviewed (principle 8, DES-0003). |
+| A broad exception (`path = "**"`) allows `unsafe` everywhere. | Shown in every report; policy edits reviewed (DES-0003). |
 | `unsafe` behind a non-default feature or `cfg(windows)`. | Not linted; stated in `explain`. |
 | Too much noise, so the rules get turned off. | `code.idioms` at `warn`; groups can be turned off one by one. |
 
@@ -197,12 +197,13 @@ Each problem has:
   `deny`/`warn` split per group. `#![allow(unsafe_code)]` still hides `unsafe`.
 - **Why rejected:** Those losses. We may still publish the list in the docs. A variant,
   where `cargo foundry` writes the list into `[workspace.lints]`, also changes project
-  settings (G5) and mixes policy with dependencies (DES-0001 4.4).
+  settings, which Foundry must not overwrite, and mixes policy with dependencies
+  (DES-0001 4.4).
 
 ### 4.2 Own analysis (for example with `syn`)
 
 - **Description:** Detect the habits with Foundry's own parser.
-- **Why rejected:** Clippy already does this, with type information (principle 4).
+- **Why rejected:** Clippy already does this, with type information.
 
 ### 4.3 cargo-geiger for `unsafe`
 
@@ -214,7 +215,7 @@ Each problem has:
 
 - **Description:** Every crate root without an exception must have `#![forbid(unsafe_code)]`.
 - **Pros:** The compiler enforces it; an inner `#[allow]` cannot undo it. The policy is
-  in the code (principle 2).
+  in the code.
 - **Cons:** Foundry must parse crate roots. Exceptions are per crate, not per path. Every
   crate must be edited.
 - **Why rejected:** `--force-warn unsafe_code` gives the same guarantee with no edits.
@@ -247,8 +248,7 @@ toolchain pinned by `rust-toolchain.toml`. The others use a fake `cargo` in `$CA
    to DES-0006, whether a design may set its own defaults. — maintainers
 3. Should a rule return `not-run` when its tool is missing (as in DES-0004)? — maintainers
 4. Should profile lints set in `[lints]` be skipped, so `Cargo.toml` wins? — maintainers
-5. Which groups help on agent-written Rust PRs? Measure before keeping them on by default
-   (principle 12). — maintainers
+5. Which groups help on agent-written Rust PRs? Measure before keeping them on by default. — maintainers
 
 ## 8. Decision (Required)
 
