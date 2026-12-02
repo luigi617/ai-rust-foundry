@@ -157,12 +157,16 @@ pub fn install_fake(path: &Path, log: &Path, real: &Path, pass: &str) {
     let fake = Path::new(env!("CARGO_BIN_EXE_cargo-foundry"))
         .with_file_name(format!("examples/fake_tool{EXE_SUFFIX}"));
     fs::create_dir_all(path.parent().expect("parent folder")).expect("create directory");
-    fs::copy(&fake, path).unwrap_or_else(|err| {
-        panic!(
-            "copy {}: {err}. Run plain `cargo test`, or `cargo build --example fake_tool` first.",
-            fake.display()
-        )
-    });
+    // A link opens no file for writing, so Linux cannot fail to run it as "text file
+    // busy" while another thread forks. Copy when no link can be made, as across drives.
+    fs::hard_link(&fake, path)
+        .or_else(|_| fs::copy(&fake, path).map(drop))
+        .unwrap_or_else(|err| {
+            panic!(
+                "copy {}: {err}. Run plain `cargo test`, or `cargo build --example fake_tool` first.",
+                fake.display()
+            )
+        });
     let config = format!("{}\n{}\n{pass}\n", log.display(), real.display());
     fs::write(path.with_extension("txt"), config).expect("write the fake's config");
 }
