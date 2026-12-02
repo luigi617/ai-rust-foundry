@@ -1,5 +1,5 @@
+use std::env::consts::EXE_SUFFIX;
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use assert_cmd::Command;
@@ -29,16 +29,12 @@ impl Fixture {
         );
         fixture.write("ws/crates/app/src/main.rs", "fn main() {}\n");
         fs::create_dir(fixture.path("elsewhere")).expect("create directory");
-        // The paths are written into the script, so it needs no environment variables.
-        let script = format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{log}'\ncase \"$1\" in\n  \
-             locate-project) exec '{real}' \"$@\" ;;\n  *) exit 0 ;;\nesac\n",
-            log = fixture.path("cargo.log").display(),
-            real = env!("CARGO"),
+        install_fake(
+            &fixture.cargo(),
+            &fixture.path("cargo.log"),
+            env!("CARGO").as_ref(),
+            "locate-project",
         );
-        fixture.write("bin/cargo", &script);
-        fs::set_permissions(fixture.cargo(), fs::Permissions::from_mode(0o755))
-            .expect("make the fake cargo executable");
         fixture
     }
 
@@ -61,7 +57,7 @@ impl Fixture {
 
     /// The fake `cargo`.
     pub fn cargo(&self) -> PathBuf {
-        self.path("bin/cargo")
+        self.path(&format!("bin/cargo{EXE_SUFFIX}"))
     }
 
     /// Writes `contents` to `relative`, creating parent directories.
@@ -151,6 +147,28 @@ impl Fixture {
         cmd.current_dir(self.root()).env("CARGO", self.cargo());
         cmd
     }
+}
+
+/// Installs the fake tool (`examples/fake_tool.rs`) at `path`. It logs each call's
+/// arguments to `log`, and runs `real` only when the first argument is `pass`, or always
+/// when `pass` is `*`. The paths are in its config file, so it needs no variables.
+pub fn install_fake(path: &Path, log: &Path, real: &Path, pass: &str) {
+    // `cargo test` builds examples into `examples/`, next to the `cargo-foundry` binary.
+    let fake = Path::new(env!("CARGO_BIN_EXE_cargo-foundry"))
+        .with_file_name(format!("examples/fake_tool{EXE_SUFFIX}"));
+    fs::create_dir_all(path.parent().expect("parent folder")).expect("create directory");
+    // A link opens no file for writing, so Linux cannot fail to run it as "text file
+    // busy" while another thread forks. Copy when no link can be made, as across drives.
+    fs::hard_link(&fake, path)
+        .or_else(|_| fs::copy(&fake, path).map(drop))
+        .unwrap_or_else(|err| {
+            panic!(
+                "copy {}: {err}. Run plain `cargo test`, or `cargo build --example fake_tool` first.",
+                fake.display()
+            )
+        });
+    let config = format!("{}\n{}\n{pass}\n", log.display(), real.display());
+    fs::write(path.with_extension("txt"), config).expect("write the fake's config");
 }
 
 /// The built binary, run as `cargo-foundry foundry <args>` with `NO_COLOR` unset.

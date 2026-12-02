@@ -1,5 +1,4 @@
 use std::fs;
-use std::os::unix::fs::symlink;
 
 use serde_json::{Value, json};
 
@@ -39,7 +38,8 @@ fn problems(report: &Value, rule: &str) -> Vec<String> {
 }
 
 // DES-0003 T-001: `<root>/target/`, folders starting with `.` and symbolic links are
-// skipped; a nested `target/` is checked.
+// skipped; a nested `target/` is checked. Links are made only on Unix, because Windows
+// needs extra rights to make them.
 #[test]
 fn files_under_the_root_are_checked() {
     let fixture = Fixture::new();
@@ -52,12 +52,16 @@ fn files_under_the_root_are_checked() {
     ] {
         fixture.write(file, &format!("fn f() {{}}\n{LONG}"));
     }
-    symlink(fixture.path("elsewhere"), fixture.path("ws/linked")).expect("link folder");
-    symlink(
-        fixture.path("ws/src/a.rs"),
-        fixture.path("ws/src/linked.rs"),
-    )
-    .expect("link file");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        symlink(fixture.path("elsewhere"), fixture.path("ws/linked")).expect("link folder");
+        symlink(
+            fixture.path("ws/src/a.rs"),
+            fixture.path("ws/src/linked.rs"),
+        )
+        .expect("link file");
+    }
     let report = check(&fixture, 1);
     assert_eq!(
         problems(&report, "comments.max-lines"),

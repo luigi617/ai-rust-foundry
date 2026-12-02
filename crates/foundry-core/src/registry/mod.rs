@@ -12,8 +12,9 @@ pub struct Registry {
 }
 
 impl Registry {
-    /// The rules built into this release of Foundry: the comment rules of DES-0003.
-    /// Their IDs and parameters are checked by the registry tests, not at run time.
+    /// The rules built into this release of AI-Rust-Foundry: the comment rules of
+    /// DES-0003. Their IDs and parameters are checked by the registry tests, not at run
+    /// time.
     pub fn builtin() -> Self {
         let mut rules = comments::rules();
         rules.sort_by_key(|rule| rule.id());

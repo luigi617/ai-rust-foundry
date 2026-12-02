@@ -168,8 +168,8 @@ fn base_config<'r>(base: Option<&[u8]>, current: &Config<'r>) -> (Config<'r>, Ve
                 .and_then(|error| error.message.lines().next())
                 .unwrap_or_default();
             let note = format!(
-                "the base `{CONFIG_FILE}` is not valid for this version of Foundry{} \
-                 ({message}), so {DEFAULT_USED}",
+                "the base `{CONFIG_FILE}` is not valid for this version of \
+                 AI-Rust-Foundry{} ({message}), so {DEFAULT_USED}",
                 on_line(first.and_then(|error| error.line))
             );
             (default(), vec![note])

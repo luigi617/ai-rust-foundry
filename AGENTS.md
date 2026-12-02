@@ -26,9 +26,15 @@ project rules in `foundry.toml`.
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
+cargo run --locked -p cargo-foundry -- foundry check
 ```
 
-These are the CI checks. All must pass.
+These are the CI checks. CI runs them on Linux, macOS and Windows. All must pass.
+
+- The last one checks this repository against its own rules.
+- Tests must pass on every OS. Fake tools are Rust
+  (`crates/cargo-foundry/examples/fake_tool.rs`), not shell scripts. Mark a test
+  `#[cfg(unix)]` only when Windows cannot do it, and say why.
 
 ## Git
 

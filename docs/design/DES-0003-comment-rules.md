@@ -12,8 +12,8 @@
 ## 1. Background / Context (Required)
 
 [DES-0001](DES-0001-cli-config-and-check-model.md) defines rules, levels, parameters and
-exceptions, but Foundry ships no rule yet. This design adds the first two built-in rules.
-Both are about code comments.
+exceptions, but AI-Rust-Foundry ships no rule yet. This design adds the first two
+built-in rules. Both are about code comments.
 
 Rust has two kinds of comments:
 

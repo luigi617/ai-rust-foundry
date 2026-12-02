@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use cargo_foundry::Env;
@@ -8,7 +7,7 @@ use predicates::prelude::*;
 use serde_json::{Value, json};
 
 use crate::rules;
-use crate::support::{Fixture, Run, binary, git_in, run};
+use crate::support::{Fixture, Run, binary, git_in, install_fake, run};
 
 /// The `(kind, rule, message)` of each change in a JSON policy diff.
 fn changes(document: &Value) -> Vec<(String, String, String)> {
@@ -453,8 +452,9 @@ fn an_old_base_gives_notes() {
     assert_eq!(notes.len(), 1, "{document:#}");
     let note = notes[0].as_str().expect("note");
     assert!(
-        note.starts_with("the base `foundry.toml` is not valid for this version of Foundry")
-            && note.ends_with("so the default config is used as the base"),
+        note.starts_with(
+            "the base `foundry.toml` is not valid for this version of AI-Rust-Foundry"
+        ) && note.ends_with("so the default config is used as the base"),
         "{note}"
     );
 
@@ -584,7 +584,7 @@ fn json_documents_have_every_field_and_output_is_the_same_everywhere() {
 fn real_git() -> PathBuf {
     let path = std::env::var_os("PATH").unwrap_or_default();
     std::env::split_paths(&path)
-        .map(|dir| dir.join("git"))
+        .map(|dir| dir.join(format!("git{}", std::env::consts::EXE_SUFFIX)))
         .find(|git| git.is_file())
         .expect("git on PATH")
 }
@@ -616,17 +616,8 @@ fn only_merge_base_and_show_run_and_nothing_changes() {
     fixture.git(&["add", "crates/app/src/lib.rs"]);
 
     let log = fixture.path("git.log");
-    let script = format!(
-        "#!/bin/sh\nprintf '%s\\n' \"$1\" >> '{log}'\nexec '{real}' \"$@\"\n",
-        log = log.display(),
-        real = real_git().display(),
-    );
-    fixture.write("git-bin/git", &script);
-    fs::set_permissions(
-        fixture.path("git-bin/git"),
-        fs::Permissions::from_mode(0o755),
-    )
-    .expect("make the fake git executable");
+    let fake = format!("git-bin/git{}", std::env::consts::EXE_SUFFIX);
+    install_fake(&fixture.path(&fake), &log, &real_git(), "*");
     let path = std::env::var_os("PATH").unwrap_or_default();
     let dirs = std::iter::once(fixture.path("git-bin")).chain(std::env::split_paths(&path));
     let path = std::env::join_paths(dirs).expect("valid PATH");
@@ -645,7 +636,10 @@ fn only_merge_base_and_show_run_and_nothing_changes() {
     assert!(before == after, "the repository or its files changed");
 
     let calls = fs::read_to_string(&log).expect("git log");
-    let calls: Vec<&str> = calls.lines().collect();
+    let calls: Vec<&str> = calls
+        .lines()
+        .map(|call| call.split(' ').next().unwrap_or_default())
+        .collect();
     assert_eq!(calls, ["merge-base", "show"].repeat(2));
 }
 
