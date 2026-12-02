@@ -153,13 +153,9 @@ impl Fixture {
 /// arguments to `log`, and runs `real` only when the first argument is `pass`, or always
 /// when `pass` is `*`. The paths are in its config file, so it needs no variables.
 pub fn install_fake(path: &Path, log: &Path, real: &Path, pass: &str) {
-    // `cargo test` builds examples in `target/<profile>/examples/`, next to `deps/`.
-    let test_exe = std::env::current_exe().expect("path of the test binary");
-    let fake = test_exe
-        .parent()
-        .and_then(Path::parent)
-        .expect("target folder")
-        .join(format!("examples/fake_tool{EXE_SUFFIX}"));
+    // `cargo test` builds examples into `examples/`, next to the `cargo-foundry` binary.
+    let fake = Path::new(env!("CARGO_BIN_EXE_cargo-foundry"))
+        .with_file_name(format!("examples/fake_tool{EXE_SUFFIX}"));
     fs::create_dir_all(path.parent().expect("parent folder")).expect("create directory");
     fs::copy(&fake, path).unwrap_or_else(|err| {
         panic!(
