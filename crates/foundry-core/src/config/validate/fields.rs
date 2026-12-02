@@ -126,8 +126,9 @@ impl Validator<'_, '_> {
         self.errors.push(error);
     }
 
-    /// Reports an entry that names something this Foundry does not know. It is an error
-    /// for the current file, but a base file skips the entry (DES-0002 R-010).
+    /// Reports an entry that names something this version of AI-Rust-Foundry does not
+    /// know. It is an error for the current file, but a base file skips the entry
+    /// (DES-0002 R-010).
     pub(super) fn unknown(
         &mut self,
         pos: Option<usize>,

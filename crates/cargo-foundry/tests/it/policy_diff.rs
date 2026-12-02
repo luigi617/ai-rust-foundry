@@ -452,8 +452,9 @@ fn an_old_base_gives_notes() {
     assert_eq!(notes.len(), 1, "{document:#}");
     let note = notes[0].as_str().expect("note");
     assert!(
-        note.starts_with("the base `foundry.toml` is not valid for this version of Foundry")
-            && note.ends_with("so the default config is used as the base"),
+        note.starts_with(
+            "the base `foundry.toml` is not valid for this version of AI-Rust-Foundry"
+        ) && note.ends_with("so the default config is used as the base"),
         "{note}"
     );
 

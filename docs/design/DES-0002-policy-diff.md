@@ -50,7 +50,7 @@ effect of a code change.
 - Weakened tests, `#[allow]`, lint config, CI files and instruction files. Use
   [Discipline](https://github.com/orieg/discipline), which checks these in diffs.
 - Judging whether a change is right. The command only makes it visible.
-- Changes Foundry makes itself, such as a new default level after an upgrade.
+- Changes AI-Rust-Foundry makes itself, such as a new default level after an upgrade.
 
 ## 3. Solution (Required)
 
@@ -95,8 +95,8 @@ Reported:
 - A rule's level is lower (`allow` < `warn` < `deny`). Removing a `deny` entry counts
   when the default is lower.
 - An exception whose `(rule, path)` pair is not at base. Any changed path counts as new,
-  even a narrower one: Foundry cannot compare globs.
-- A parameter value differs from base. Foundry cannot tell which way is stricter.
+  even a narrower one: AI-Rust-Foundry cannot compare globs.
+- A parameter value differs from base. AI-Rust-Foundry cannot tell which way is stricter.
 
 Not reported:
 
@@ -148,7 +148,8 @@ Not reported:
 - Git cannot compare when git is missing, there is no repository, `REV` is unknown, or
   there is no merge base. The error has help: "fetch the base branch; in CI use
   `fetch-depth: 0`".
-- A base file that this Foundry cannot read counts as the default config, with a note.
+- A base file that this version of AI-Rust-Foundry cannot read counts as the default
+  config, with a note.
 - A base entry for a rule that no longer exists is skipped, with a note.
 
 #### Intended changes
@@ -220,7 +221,7 @@ the index or files.
 - **Cons:** It does not know `foundry.toml` levels and exceptions. Not yet checked if it
   can be taught. If it can, reconsider this command.
 - **Why rejected:** Use it for everything else. This command covers the one file only
-  Foundry understands.
+  AI-Rust-Foundry understands.
 
 ### 4.3 A rule inside `check`
 

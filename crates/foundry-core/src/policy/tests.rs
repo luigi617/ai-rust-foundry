@@ -271,8 +271,8 @@ fn status_follows_the_changes() {
     assert_eq!(diff(V, "not toml").status(), DiffStatus::Passed);
 }
 
-// DES-0002 T-012, R-010: a base file this Foundry cannot read is the default config,
-// with one note.
+// DES-0002 T-012, R-010: a base file this version of AI-Rust-Foundry cannot read is the
+// default config, with one note.
 #[test]
 fn an_unreadable_base_is_the_default_config_with_a_note() {
     let registry = registry();
@@ -309,8 +309,8 @@ fn an_unreadable_base_is_the_default_config_with_a_note() {
     let diff = PolicyDiff::compare(&current, base("schema-version = 1\n[rules\n"));
     assert!(
         diff.notes()[0].starts_with(
-            "the base `foundry.toml` is not valid for this version of Foundry on line 2 \
-             (invalid TOML"
+            "the base `foundry.toml` is not valid for this version of AI-Rust-Foundry on \
+             line 2 (invalid TOML"
         ),
         "{}",
         diff.notes()[0]
@@ -341,9 +341,9 @@ fn unknown_rules_in_the_base_are_skipped_with_a_note() {
     assert_eq!(diff.changes()[0].kind, ChangeKind::LevelLowered);
 }
 
-// DES-0002 R-010: a base parameter this Foundry does not know is skipped like an
-// unknown rule, so the rest of the base still counts. When the base is rejected for
-// another error, the note names that error, not the unknown rule.
+// DES-0002 R-010: a base parameter this version of AI-Rust-Foundry does not know is
+// skipped like an unknown rule, so the rest of the base still counts. When the base is
+// rejected for another error, the note names that error, not the unknown rule.
 #[test]
 fn unknown_parameters_in_the_base_are_skipped_with_a_note() {
     let old = "schema-version = 1\n[rules]\n\"example.no-todo\" = \"deny\"\n\
@@ -376,8 +376,8 @@ fn unknown_parameters_in_the_base_are_skipped_with_a_note() {
     assert_eq!(
         rejected.notes(),
         [
-            "the base `foundry.toml` is not valid for this version of Foundry on line 4 \
-          (invalid level \"never\"; the allowed levels are \"allow\", \"warn\" and \"deny\"), \
+            "the base `foundry.toml` is not valid for this version of AI-Rust-Foundry on \
+          line 4 (invalid level \"never\"; the allowed levels are \"allow\", \"warn\" and \"deny\"), \
           so the default config is used as the base"
         ]
     );

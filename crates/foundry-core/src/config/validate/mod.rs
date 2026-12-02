@@ -140,7 +140,8 @@ impl<'r> Validator<'_, 'r> {
             Kind::Integer(1) => return,
             Kind::Integer(version) => {
                 format!(
-                    "unsupported schema-version {version}; this version of Foundry supports only 1"
+                    "unsupported schema-version {version}; this version of AI-Rust-Foundry \
+                     supports only 1"
                 )
             }
             _ => format!(
