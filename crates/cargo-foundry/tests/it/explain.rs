@@ -130,10 +130,10 @@ fn unknown_rule_id_lists_every_known_id() {
     assert_eq!(run.stderr, human.stderr);
 }
 
-// DES-0001 T-006: the shipped binary has no rules, so every ID is unknown.
+// DES-0001 T-006: the shipped binary lists its built-in rules for an unknown ID.
 #[test]
-fn binary_with_no_rules_knows_no_id() {
-    let help = "known rule IDs: (none)";
+fn binary_lists_its_rules_for_an_unknown_id() {
+    let help = "known rule IDs: comments.file-header, comments.max-lines";
     binary(&["explain", "example.no-todo"])
         .assert()
         .code(2)

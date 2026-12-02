@@ -77,7 +77,7 @@ fn unquoted_dotted_rule_id() {
 fn unknown_rule_with_an_empty_registry() {
     let errors = Config::parse(
         "schema-version = 1\n[rules]\n\"example.no-todo\" = \"deny\"\n",
-        &Registry::builtin(),
+        &Registry::default(),
     )
     .expect_err("unknown rule");
     assert_eq!(errors[0].help.as_deref(), Some("known rule IDs: (none)"));

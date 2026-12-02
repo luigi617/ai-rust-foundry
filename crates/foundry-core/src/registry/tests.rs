@@ -20,10 +20,14 @@ fn rules_are_sorted_by_id() {
     assert!(registry.find("t.d").is_none());
 }
 
-// DES-0001 section 3.2 Rule properties: the design defines no concrete rules.
+// DES-0003 section 3.1: the built-in rules are the two comment rules, and valid.
 #[test]
-fn builtin_registry_is_empty() {
-    assert_eq!(Registry::builtin().ids().len(), 0);
+fn builtin_registry_has_the_comment_rules() {
+    assert!(Registry::new(crate::comments::rules()).is_ok());
+    assert_eq!(
+        ids(&Registry::builtin()),
+        ["comments.file-header", "comments.max-lines"]
+    );
 }
 
 // DES-0001 section 3.2 Rule properties: rule IDs and parameter names are valid and unique.
@@ -71,7 +75,7 @@ fn known_ids_help_lists_every_id() {
         Registry::new(vec![Box::new(fake("t.b")), Box::new(fake("t.a"))]).expect("valid registry");
     assert_eq!(registry.known_ids_help(), "known rule IDs: t.a, t.b");
     assert_eq!(
-        Registry::builtin().known_ids_help(),
+        Registry::default().known_ids_help(),
         "known rule IDs: (none)"
     );
 }
