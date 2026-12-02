@@ -1,4 +1,4 @@
-//! A test helper, not an example: the tests copy it in place of `cargo` or `git`.
+//! A test helper, not an example: the tests link or copy it in place of `cargo` or `git`.
 //!
 //! It reads a file next to itself with the same name and the `.txt` extension. Its
 //! lines are the log file, the real tool, and the first argument to pass to the real

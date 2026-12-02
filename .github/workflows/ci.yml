@@ -29,5 +29,5 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Test
         run: cargo test --locked --workspace
-      - name: Check this repository with Foundry
+      - name: Check this repository with AI-Rust-Foundry
         run: cargo run --locked -p cargo-foundry -- foundry check
